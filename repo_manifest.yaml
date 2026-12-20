@@ -1,0 +1,16 @@
+schema_version: 1
+slug: zero-jitter-vex
+title: 'Zero-Jitter VEX: Compiler-in-the-Loop Call-Graph Pruning & Silicon-Enforced
+  Sandboxing'
+objective_id: zero-jitter-vex
+hardware_target: docker-x86-arm64
+venue_targets: IEEE S&P / ACM CCS / IEEE TDSC
+default_compute_target: mac-docker
+deliverables:
+- experiment
+- article
+- product
+locked_paths:
+- repo_manifest.yaml
+- specs/
+- tests/locked/

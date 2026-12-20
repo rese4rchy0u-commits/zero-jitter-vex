@@ -1,0 +1,8 @@
+# Declarative harness consumed by agent-ops immutable evaluator.py
+build_cmd: ""
+compiled_artifacts: []
+arms:
+  baseline_sota: "echo 'Configure baseline_sota command' && exit 1"
+  treatment: "echo 'Configure treatment command' && exit 1"
+  adaptive_attack: "echo 'Configure adaptive_attack command' && exit 1"
+negative_probes: []

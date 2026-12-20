@@ -1,0 +1,21 @@
+[
+  {
+    "id": "bootstrap-core",
+    "depends_on": [],
+    "kind": "feature",
+    "compute_target": "mac-docker",
+    "ip_hold": false,
+    "prompt": "Implement the initial vertical slice for Zero-Jitter VEX: Compiler-in-the-Loop Call-Graph Pruning & Silicon-Enforced Sandboxing under src/ with deterministic unit tests.",
+    "allowed_paths": [
+      "src/",
+      "tests/"
+    ],
+    "locked_paths": [
+      "repo_manifest.yaml",
+      "specs/",
+      "tests/locked/"
+    ],
+    "check_cmd": "python3 -m unittest discover -s tests",
+    "max_retries": 3
+  }
+]
