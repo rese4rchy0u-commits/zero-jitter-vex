@@ -1,1 +1,73 @@
-"""Core package for zero-jitter-vex."""
+"""Core package for Zero-Jitter VEX: Compiler-in-the-Loop Call-Graph Pruning & Silicon-Enforced Sandboxing."""
+
+from src.models import (
+    CallEdge,
+    CallGraph,
+    EdgeKind,
+    FunctionNode,
+    HardwareTarget,
+    ProtectionDomain,
+    SiliconSandboxPolicy,
+    VexDocument,
+    VexJustification,
+    VexStatement,
+    VexStatus,
+    canonical_json,
+    sha256_canonical,
+)
+from src.pipeline import PipelineConfig, PipelineResult, ZeroJitterVexPipeline
+from src.pruner import CallGraphPruner, PruningConfig, PruningResult
+from src.sandbox import (
+    ExecutionEvent,
+    SILICON_PROFILES,
+    SandboxCapacityError,
+    SandboxViolation,
+    SiliconProfile,
+    SiliconSandboxCompiler,
+    SiliconSandboxSimulator,
+    SimulationReport,
+    ViolationKind,
+    WcetBudgetExceededError,
+)
+from src.vex import (
+    AttestationResult,
+    VexGenerator,
+    compute_evidence_hash,
+    verify_vex_attestation,
+)
+
+__all__ = [
+    "AttestationResult",
+    "CallEdge",
+    "CallGraph",
+    "CallGraphPruner",
+    "EdgeKind",
+    "ExecutionEvent",
+    "FunctionNode",
+    "HardwareTarget",
+    "PipelineConfig",
+    "PipelineResult",
+    "ProtectionDomain",
+    "PruningConfig",
+    "PruningResult",
+    "SILICON_PROFILES",
+    "SandboxCapacityError",
+    "SandboxViolation",
+    "SiliconProfile",
+    "SiliconSandboxCompiler",
+    "SiliconSandboxPolicy",
+    "SiliconSandboxSimulator",
+    "SimulationReport",
+    "VexDocument",
+    "VexGenerator",
+    "VexJustification",
+    "VexStatement",
+    "VexStatus",
+    "ViolationKind",
+    "WcetBudgetExceededError",
+    "ZeroJitterVexPipeline",
+    "canonical_json",
+    "compute_evidence_hash",
+    "sha256_canonical",
+    "verify_vex_attestation",
+]
