@@ -1,0 +1,391 @@
+{
+  "schema_version": "1.0",
+  "corpus_name": "zero-jitter-vex-phase1-real-embedded-corpus",
+  "libraries": [
+    {
+      "name": "mbedtls",
+      "version": "3.5.2",
+      "git_tag": "v3.5.2",
+      "git_commit": "daca7a3979c22da155ec9dce49ab1abf3b65d3a9",
+      "submodule_path": "third_party/mbedtls",
+      "archives": [
+        "libmbedcrypto.a",
+        "libmbedx509.a",
+        "libmbedtls.a"
+      ]
+    },
+    {
+      "name": "lwip",
+      "version": "2.1.3",
+      "git_tag": "STABLE-2_1_3_RELEASE",
+      "git_commit": "6ca936f6b588cee702c638eee75c2436e6cf75de",
+      "submodule_path": "third_party/lwip",
+      "archives": [
+        "liblwip.a"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "p0_ecu_can_only",
+      "source": "corpus/apps/p0_ecu_can_only.c",
+      "role": "Bare-metal CAN-FD ECU (SHA-256 frame authentication only)"
+    },
+    {
+      "id": "p1_ecu_can_secoc",
+      "source": "corpus/apps/p1_ecu_can_secoc.c",
+      "role": "Automotive SecOC ECU (PSA Crypto ECDSA-P256 key import & signing)"
+    },
+    {
+      "id": "p2_ecu_boot_rsa_verify",
+      "source": "corpus/apps/p2_ecu_boot_rsa_verify.c",
+      "role": "Secure Boot ECU (MbedTLS MPI GCD & RSA verification primitives)"
+    },
+    {
+      "id": "p3_ecu_cipher_storage",
+      "source": "corpus/apps/p3_ecu_cipher_storage.c",
+      "role": "Encrypted NVM / DTC Logger (MbedTLS AES-128-CBC cipher API)"
+    },
+    {
+      "id": "p4_ecu_x509_csr_prov",
+      "source": "corpus/apps/p4_ecu_x509_csr_prov.c",
+      "role": "Factory PKI Provisioning Agent (X.509 DN, ASN.1 named data, PK DER export)"
+    },
+    {
+      "id": "p5_zonal_eth_static",
+      "source": "corpus/apps/p5_zonal_eth_static.c",
+      "role": "Static-IP Zonal Ethernet ECU (lwIP IPv4/IPv6 static netif, no DHCP/DNS/apps)"
+    },
+    {
+      "id": "p6_zonal_dhcp_dns",
+      "source": "corpus/apps/p6_zonal_dhcp_dns.c",
+      "role": "Fleet Telemetry Node (lwIP Ethernet + DHCP client + DNS resolver)"
+    },
+    {
+      "id": "p7_telematics_mqtt",
+      "source": "corpus/apps/p7_telematics_mqtt.c",
+      "role": "Connected Telematics ECU (lwIP MQTT client + DNS resolver)"
+    },
+    {
+      "id": "p8_ota_tls_client",
+      "source": "corpus/apps/p8_ota_tls_client.c",
+      "role": "OTA Update Client (MbedTLS TLS 1.2/1.3 client handshake & cert verify)"
+    },
+    {
+      "id": "p9_diag_gateway_full",
+      "source": "corpus/apps/p9_diag_gateway_full.c",
+      "role": "Zonal Diagnostic Gateway (MbedTLS TLS server + lwIP SNMP + mDNS)"
+    }
+  ],
+  "ground_truth_methodology": "Independent source-level functional call-chain reachability from main() in each corpus/apps/*.c profile (decoupled from linker --gc-sections / -dead_strip output). Conservative retention of statically referenced dispatch targets (e.g., PSA driver tables, TLS client/server dispatch, lwIP timer arrays) is scored honestly as residual false positive rather than folded into ground truth.",
+  "cves": [
+    {
+      "cve_id": "CVE-2024-30166",
+      "library": "mbedtls",
+      "cwe": "CWE-120",
+      "source_file": "third_party/mbedtls/library/ssl_tls13_server.c",
+      "vulnerable_function": "mbedtls_ssl_tls13_handshake_server_step",
+      "tracked_symbols": [
+        "mbedtls_ssl_tls13_handshake_server_step"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "TLS 1.3 server ClientHello parsing vulnerability in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2024-28755",
+      "library": "mbedtls",
+      "cwe": "CWE-416",
+      "source_file": "third_party/mbedtls/library/ssl_tls.c",
+      "vulnerable_function": "mbedtls_ssl_session_reset",
+      "tracked_symbols": [
+        "mbedtls_ssl_session_reset"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "TLS session state handling defect in mbedtls_ssl_session_reset.",
+      "affected_profiles": [
+        "p8_ota_tls_client"
+      ]
+    },
+    {
+      "cve_id": "CVE-2024-28836",
+      "library": "mbedtls",
+      "cwe": "CWE-295",
+      "source_file": "third_party/mbedtls/library/ssl_tls12_server.c",
+      "vulnerable_function": "mbedtls_ssl_handshake_server_step",
+      "tracked_symbols": [
+        "mbedtls_ssl_handshake_server_step"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "TLS 1.2 server handshake step vulnerability in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2024-28960",
+      "library": "mbedtls",
+      "cwe": "CWE-125",
+      "source_file": "third_party/mbedtls/library/psa_crypto.c",
+      "vulnerable_function": "psa_import_key",
+      "tracked_symbols": [
+        "psa_import_key",
+        "psa_sign_hash"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "PSA Crypto key import / signing buffer handling defect in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p1_ecu_can_secoc",
+        "p8_ota_tls_client",
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2024-45159",
+      "library": "mbedtls",
+      "cwe": "CWE-295",
+      "source_file": "third_party/mbedtls/library/ssl_tls.c",
+      "vulnerable_function": "mbedtls_ssl_get_verify_result",
+      "tracked_symbols": [
+        "mbedtls_ssl_get_verify_result"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "TLS certificate verification result retrieval defect in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p8_ota_tls_client"
+      ]
+    },
+    {
+      "cve_id": "CVE-2024-49195",
+      "library": "mbedtls",
+      "cwe": "CWE-787",
+      "source_file": "third_party/mbedtls/library/pkwrite.c",
+      "vulnerable_function": "mbedtls_pk_write_key_der",
+      "tracked_symbols": [
+        "mbedtls_pk_write_key_der",
+        "mbedtls_pk_write_key_pem"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Buffer handling defect when serializing private keys via pkwrite in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p4_ecu_x509_csr_prov"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-27809",
+      "library": "mbedtls",
+      "cwe": "CWE-416",
+      "source_file": "third_party/mbedtls/library/ssl_tls.c",
+      "vulnerable_function": "mbedtls_ssl_set_hostname",
+      "tracked_symbols": [
+        "mbedtls_ssl_set_hostname"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Use-after-free / state corruption when resetting TLS SNI hostname in MbedTLS 3.5.2.",
+      "affected_profiles": [
+        "p8_ota_tls_client"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-27810",
+      "library": "mbedtls",
+      "cwe": "CWE-20",
+      "source_file": "third_party/mbedtls/library/ssl_tls.c",
+      "vulnerable_function": "mbedtls_ssl_handshake",
+      "tracked_symbols": [
+        "mbedtls_ssl_handshake"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "TLS handshake state machine defect in mbedtls_ssl_handshake.",
+      "affected_profiles": [
+        "p8_ota_tls_client",
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-47917",
+      "library": "mbedtls",
+      "cwe": "CWE-416",
+      "source_file": "third_party/mbedtls/library/x509_create.c",
+      "vulnerable_function": "mbedtls_x509_string_to_names",
+      "tracked_symbols": [
+        "mbedtls_x509_string_to_names"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Use-after-free in mbedtls_x509_string_to_names when parsing X.509 distinguished names.",
+      "affected_profiles": [
+        "p4_ecu_x509_csr_prov"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-48965",
+      "library": "mbedtls",
+      "cwe": "CWE-416",
+      "source_file": "third_party/mbedtls/library/asn1write.c",
+      "vulnerable_function": "mbedtls_asn1_store_named_data",
+      "tracked_symbols": [
+        "mbedtls_asn1_store_named_data"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Memory safety defect in mbedtls_asn1_store_named_data during ASN.1 list updates.",
+      "affected_profiles": [
+        "p4_ecu_x509_csr_prov"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-54764",
+      "library": "mbedtls",
+      "cwe": "CWE-208",
+      "source_file": "third_party/mbedtls/library/bignum.c",
+      "vulnerable_function": "mbedtls_mpi_gcd",
+      "tracked_symbols": [
+        "mbedtls_mpi_gcd",
+        "mbedtls_rsa_complete"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Timing side-channel / RSA completion weakness in mbedtls_mpi_gcd and mbedtls_rsa_complete.",
+      "affected_profiles": [
+        "p2_ecu_boot_rsa_verify",
+        "p8_ota_tls_client",
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2025-49087",
+      "library": "mbedtls",
+      "cwe": "CWE-203",
+      "source_file": "third_party/mbedtls/library/cipher.c",
+      "vulnerable_function": "mbedtls_cipher_finish",
+      "tracked_symbols": [
+        "mbedtls_cipher_finish"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "Padding oracle / block cipher finalization defect in mbedtls_cipher_finish.",
+      "affected_profiles": [
+        "p3_ecu_cipher_storage",
+        "p8_ota_tls_client",
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2020-22283",
+      "library": "lwip",
+      "cwe": "CWE-125",
+      "source_file": "third_party/lwip/src/core/ipv6/icmp6.c",
+      "vulnerable_function": "icmp6_send_response_with_addrs_and_netif",
+      "tracked_symbols": [
+        "icmp6_send_response_with_addrs_and_netif",
+        "icmp6_input"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "Heap buffer over-read in lwIP ICMPv6 error response construction.",
+      "affected_profiles": [
+        "p5_zonal_eth_static",
+        "p6_zonal_dhcp_dns",
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-8836",
+      "library": "lwip",
+      "cwe": "CWE-125",
+      "source_file": "third_party/lwip/src/apps/snmp/snmp_msg.c",
+      "vulnerable_function": "snmp_parse_inbound_frame",
+      "tracked_symbols": [
+        "snmp_parse_inbound_frame",
+        "snmp_receive",
+        "snmp_init"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "Inbound SNMP frame parsing out-of-bounds read in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-119053",
+      "library": "lwip",
+      "cwe": "CWE-787",
+      "source_file": "third_party/lwip/src/apps/snmp/snmp_pbuf_stream.c",
+      "vulnerable_function": "snmp_pbuf_stream_writeto",
+      "tracked_symbols": [
+        "snmp_pbuf_stream_writeto",
+        "snmp_pbuf_stream_init"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "SNMP pbuf stream write bounds defect in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-112062",
+      "library": "lwip",
+      "cwe": "CWE-125",
+      "source_file": "third_party/lwip/src/apps/mdns/mdns.c",
+      "vulnerable_function": "mdns_handle_response",
+      "tracked_symbols": [
+        "mdns_handle_response",
+        "mdns_recv",
+        "mdns_resp_init"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "mDNS response packet parsing defect in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p9_diag_gateway_full"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-87121",
+      "library": "lwip",
+      "cwe": "CWE-476",
+      "source_file": "third_party/lwip/src/apps/mqtt/mqtt.c",
+      "vulnerable_function": "mqtt_client_connect",
+      "tracked_symbols": [
+        "mqtt_client_connect",
+        "mqtt_client_new"
+      ],
+      "symbol_resolution": "direct",
+      "summary": "MQTT client connection handling defect in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p7_telematics_mqtt"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-133944",
+      "library": "lwip",
+      "cwe": "CWE-125",
+      "source_file": "third_party/lwip/src/core/dns.c",
+      "vulnerable_function": "dns_compare_name",
+      "tracked_symbols": [
+        "dns_compare_name",
+        "dns_recv",
+        "dns_gethostbyname"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "DNS name comparison bounds defect in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p6_zonal_dhcp_dns",
+        "p7_telematics_mqtt"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-147165",
+      "library": "lwip",
+      "cwe": "CWE-125",
+      "source_file": "third_party/lwip/src/core/ipv4/dhcp.c",
+      "vulnerable_function": "dhcp_recv",
+      "tracked_symbols": [
+        "dhcp_recv",
+        "dhcp_start"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "DHCP option parsing defect in lwIP 2.1.3.",
+      "affected_profiles": [
+        "p6_zonal_dhcp_dns"
+      ]
+    }
+  ]
+}
