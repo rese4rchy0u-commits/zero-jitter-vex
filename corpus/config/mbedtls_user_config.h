@@ -1,5 +1,6 @@
 /* Enable TLS 1.3 + PSA Crypto in MbedTLS v3.5.2 corpus static archives,
- * with optional Zero-Jitter VEX profile-capability compile-time specialization.
+ * with bare-metal ARM Cortex-M33 (__ARM_EABI__) portability and optional
+ * Zero-Jitter VEX profile-capability compile-time specialization.
  */
 #ifndef MBEDTLS_SSL_PROTO_TLS1_3
 #define MBEDTLS_SSL_PROTO_TLS1_3
@@ -15,6 +16,19 @@
 #endif
 #ifndef MBEDTLS_LMS_C
 #define MBEDTLS_LMS_C
+#endif
+
+/* Bare-metal ARM Cortex-M33 cross-compilation overrides (no POSIX sockets/FS/OS entropy) */
+#if defined(__ARM_EABI__)
+#undef MBEDTLS_NET_C
+#undef MBEDTLS_FS_IO
+#undef MBEDTLS_PSA_ITS_FILE_C
+#undef MBEDTLS_PSA_CRYPTO_STORAGE_C
+#undef MBEDTLS_TIMING_C
+#undef MBEDTLS_HAVE_TIME
+#undef MBEDTLS_HAVE_TIME_DATE
+#define MBEDTLS_NO_PLATFORM_ENTROPY
+#define MBEDTLS_ENTROPY_HARDWARE_ALT
 #endif
 
 /* Profile specialization guards (active only in treatment_specialized builds) */

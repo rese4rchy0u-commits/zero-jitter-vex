@@ -29,6 +29,7 @@ OBJS := \
   $(BUILD_DIR)/startup.o \
   $(BUILD_DIR)/main.o \
   $(BUILD_DIR)/sha256.o \
+  $(BUILD_DIR)/asn1parse.o \
   $(BUILD_DIR)/platform_util.o
 
 .PHONY: all clean
@@ -39,11 +40,15 @@ $(BUILD_DIR)/startup.o: startup.c
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/main.o: main.c
+$(BUILD_DIR)/main.o: main.c $(ROOT)/benchmarks/qemu_jitter/stage1_parsers.h
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/sha256.o: $(MBEDTLS_DIR)/library/sha256.c
+	@mkdir -p $(BUILD_DIR)
+	$(ARM_CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
+
+$(BUILD_DIR)/asn1parse.o: $(MBEDTLS_DIR)/library/asn1parse.c
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
 

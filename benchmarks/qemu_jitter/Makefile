@@ -9,7 +9,7 @@ BUILD_DIR := $(ROOT)/build/qemu_jitter
 ELF := $(BUILD_DIR)/jitter_bench.elf
 
 CFLAGS := \
-  -mcpu=cortex-m3 -mthumb -O2 -ffreestanding -nostdlib \
+  -mcpu=cortex-m3 -mthumb -mfloat-abi=soft -O2 -ffreestanding -nostdlib \
   -ffunction-sections -fdata-sections -Wall -Wextra \
   -I$(CURDIR) \
   -I$(CURDIR)/freestanding_inc \
@@ -18,13 +18,14 @@ CFLAGS := \
   -DMBEDTLS_CONFIG_FILE=\"mbedtls_config_cm3.h\"
 
 LDFLAGS := \
-  -mcpu=cortex-m3 -mthumb -nostdlib \
+  -mcpu=cortex-m3 -mthumb -mfloat-abi=soft -nostdlib \
   -Wl,--gc-sections -T$(CURDIR)/linker.ld
 
 OBJS := \
   $(BUILD_DIR)/startup.o \
   $(BUILD_DIR)/main.o \
   $(BUILD_DIR)/sha256.o \
+  $(BUILD_DIR)/asn1parse.o \
   $(BUILD_DIR)/platform_util.o
 
 .PHONY: all clean
@@ -35,11 +36,15 @@ $(BUILD_DIR)/startup.o: startup.c
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/main.o: main.c
+$(BUILD_DIR)/main.o: main.c stage1_parsers.h
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/sha256.o: $(MBEDTLS_DIR)/library/sha256.c
+	@mkdir -p $(BUILD_DIR)
+	$(ARM_CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
+
+$(BUILD_DIR)/asn1parse.o: $(MBEDTLS_DIR)/library/asn1parse.c
 	@mkdir -p $(BUILD_DIR)
 	$(ARM_CC) $(CFLAGS) -Wno-unused-parameter -c -o $@ $<
 

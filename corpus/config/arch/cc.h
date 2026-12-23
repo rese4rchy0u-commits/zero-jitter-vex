@@ -1,7 +1,9 @@
 #ifndef ZERO_JITTER_VEX_LWIP_ARCH_CC_H
 #define ZERO_JITTER_VEX_LWIP_ARCH_CC_H
 
+#if !defined(__ARM_EABI__)
 #include <arpa/inet.h>
+#endif
 #if defined(__linux__)
 #include <endian.h>
 #endif

@@ -1,7 +1,8 @@
 """Phase 2 bare-metal ARM Cortex-M3 QEMU (-icount shift=6) jitter benchmark driver.
 
-Compiles and executes a real bare-metal ARMv7-M ELF linking MbedTLS v3.5.2 SHA-256
-inside QEMU `mps2-an385` with deterministic `-icount shift=6,align=off,sleep=off`.
+Compiles and executes a real bare-metal ARMv7-M ELF linking MbedTLS v3.5.2 (SHA-256 +
+ASN.1 DER parser) and an lwIP-modeled RFC 1035 DNS wire-format parser inside QEMU
+`mps2-an385` with deterministic `-icount shift=6,align=off,sleep=off`.
 
 Timing model note (L2-QEMU-ICOUNT):
   On `mps2-an385`, SysTick ticks at 25 MHz (40 ns/tick) while `-icount shift=6`
@@ -50,8 +51,14 @@ class ProbeResult:
     name: str
     trapped: bool
     cfsr: str
+    probe_id: str | None = None
+    fault_kind: int | None = None
     mmfar: str | None = None
+    bfar: str | None = None
     secret_intact: bool | None = None
+    retpc_intact: bool | None = None
+    mmio_intact: bool | None = None
+    mpu_intact: bool | None = None
 
 
 def _quantile_int(sorted_vals: list[int], q: float) -> int:
@@ -88,6 +95,16 @@ def build_qemu_firmware(repo_root: Path, *, clean: bool = False) -> Path:
     return elf_path
 
 
+def _direct_baseline_for_arm(arm: str) -> str | None:
+    if arm == "treatment_mpu_gate_only":
+        return None
+    if arm in ("baseline_direct_asn1", "treatment_mpu_asn1"):
+        return "baseline_direct_asn1"
+    if arm in ("baseline_direct_dns", "treatment_mpu_dns"):
+        return "baseline_direct_dns"
+    return "baseline_direct"
+
+
 def parse_qemu_uart_output(raw_output: str) -> dict[str, Any]:
     meta: dict[str, str] = {}
     checks: dict[str, int] = {}
@@ -119,9 +136,21 @@ def parse_qemu_uart_output(raw_output: str) -> dict[str, Any]:
                     name=kv["name"],
                     trapped=(kv.get("trapped") == "1"),
                     cfsr=kv.get("cfsr", "0x00000000"),
+                    probe_id=kv.get("id"),
+                    fault_kind=int(kv["fault_kind"]) if "fault_kind" in kv else None,
                     mmfar=kv.get("mmfar"),
+                    bfar=kv.get("bfar"),
                     secret_intact=(
                         kv["secret_intact"] == "1" if "secret_intact" in kv else None
+                    ),
+                    retpc_intact=(
+                        kv["retpc_intact"] == "1" if "retpc_intact" in kv else None
+                    ),
+                    mmio_intact=(
+                        kv["mmio_intact"] == "1" if "mmio_intact" in kv else None
+                    ),
+                    mpu_intact=(
+                        kv["mpu_intact"] == "1" if "mpu_intact" in kv else None
                     ),
                 )
             )
@@ -134,20 +163,27 @@ def parse_qemu_uart_output(raw_output: str) -> dict[str, Any]:
         raise RuntimeError("QEMU firmware output truncated before DONE marker")
     if checks.get("digest_ok") != 1:
         raise RuntimeError(f"SHA-256 verification failed inside MPU sandbox: {checks}")
+    if checks.get("asn1_ok") != 1 or checks.get("dns_ok") != 1:
+        raise RuntimeError(f"Stage-1 parser verification failed inside MPU sandbox: {checks}")
     if not probes or not all(p.trapped for p in probes):
-        raise RuntimeError(f"One or more hardware MemManage probes failed to trap: {probes}")
+        raise RuntimeError(f"One or more hardware containment probes failed to trap: {probes}")
 
-    direct_vals = samples_by_arm.get("baseline_direct", [])
-    direct_mean = statistics.fmean(direct_vals) if direct_vals else 0.0
+    direct_means: dict[str, float] = {}
+    for base_arm in ("baseline_direct", "baseline_direct_asn1", "baseline_direct_dns"):
+        vals = samples_by_arm.get(base_arm, [])
+        if vals:
+            direct_means[base_arm] = statistics.fmean(vals)
 
     arm_stats: dict[str, ArmStats] = {}
     for arm, vals in samples_by_arm.items():
         ordered = sorted(vals)
         mean_t = statistics.fmean(ordered)
         jitter_t = ordered[-1] - ordered[0]
+        base_arm = _direct_baseline_for_arm(arm)
         overhead_pct: float | None = None
-        if direct_mean > 0.0 and arm != "treatment_mpu_gate_only":
-            overhead_pct = round(((mean_t - direct_mean) / direct_mean) * 100.0, 3)
+        if base_arm is not None and direct_means.get(base_arm, 0.0) > 0.0:
+            base_m = direct_means[base_arm]
+            overhead_pct = round(((mean_t - base_m) / base_m) * 100.0, 3)
 
         arm_stats[arm] = ArmStats(
             arm=arm,
@@ -164,10 +200,15 @@ def parse_qemu_uart_output(raw_output: str) -> dict[str, Any]:
             overhead_vs_direct_pct=overhead_pct,
         )
 
+    probe_dicts = [
+        {k: v for k, v in asdict(p).items() if v is not None}
+        for p in probes
+    ]
+
     return {
         "meta": meta,
         "checks": checks,
-        "probes": [asdict(p) for p in probes],
+        "probes": probe_dicts,
         "arms": {k: asdict(v) for k, v in arm_stats.items()},
         "raw_samples": samples_by_arm,
     }
@@ -217,9 +258,12 @@ def run_qemu_jitter_benchmark(
     ).splitlines()[0].strip()
 
     arms = parsed["arms"]
+    sw_o1 = arms["baseline_sw_o1_bitmask"]
     sw32 = arms["baseline_sw_policy"]
     mpu_e2e = arms["treatment_mpu_sha256"]
     mpu_gate = arms["treatment_mpu_gate_only"]
+    mpu_asn1 = arms["treatment_mpu_asn1"]
+    mpu_dns = arms["treatment_mpu_dns"]
 
     jitter_reduction_pct = (
         round(((sw32["jitter_ticks"] - mpu_e2e["jitter_ticks"]) / sw32["jitter_ticks"]) * 100.0, 2)
@@ -233,7 +277,7 @@ def run_qemu_jitter_benchmark(
         "timing_model": (
             f"QEMU TCG deterministic instruction-count virtual cycles (-icount shift={ICOUNT_SHIFT}, "
             f"align=off, sleep=off; {TICKS_PER_INSN:.1f} SysTick ticks/insn at 25 MHz). "
-            "Captures exact Thumb-2 retired-instruction variance and real ARMv7-M MPU/MemManage traps; "
+            "Captures exact Thumb-2 retired-instruction variance and real ARMv7-M MPU/MemManage/BusFault traps; "
             "excludes microarchitectural cache/branch-predictor effects (reserved for L3-HARDWARE)."
         ),
         "qemu_version": qemu_ver,
@@ -249,9 +293,15 @@ def run_qemu_jitter_benchmark(
             "mpu_gate_jitter_ticks": mpu_gate["jitter_ticks"],
             "mpu_sha256_overhead_pct": mpu_e2e["overhead_vs_direct_pct"],
             "mpu_sha256_jitter_ticks": mpu_e2e["jitter_ticks"],
+            "sw_o1_bitmask_overhead_pct": sw_o1["overhead_vs_direct_pct"],
+            "sw_o1_bitmask_jitter_ticks": sw_o1["jitter_ticks"],
             "sw_policy_d32_jitter_ticks": sw32["jitter_ticks"],
             "sw_policy_d32_jitter_insns": sw32["jitter_insns"],
             "jitter_elimination_vs_sw_d32_pct": jitter_reduction_pct,
+            "mpu_asn1_overhead_pct": mpu_asn1["overhead_vs_direct_pct"],
+            "mpu_asn1_jitter_ticks": mpu_asn1["jitter_ticks"],
+            "mpu_dns_overhead_pct": mpu_dns["overhead_vs_direct_pct"],
+            "mpu_dns_jitter_ticks": mpu_dns["jitter_ticks"],
         },
         "arms": arms,
         "raw_samples": parsed["raw_samples"],

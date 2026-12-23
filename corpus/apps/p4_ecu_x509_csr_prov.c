@@ -13,8 +13,9 @@ int main(void) {
 
     mbedtls_pk_context pk;
     mbedtls_pk_init(&pk);
+    mbedtls_pk_context *volatile pk_ptr = &pk;
     unsigned char der_buf[128];
-    int rc_pk = mbedtls_pk_write_key_der(&pk, der_buf, sizeof(der_buf));
+    int rc_pk = mbedtls_pk_write_key_der(pk_ptr, der_buf, sizeof(der_buf));
 
     printf("p4_ecu_x509_csr_prov dn=%d pk=%d\n", rc_dn, rc_pk);
     mbedtls_pk_free(&pk);

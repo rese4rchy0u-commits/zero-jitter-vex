@@ -1,8 +1,9 @@
 #ifndef ZERO_JITTER_VEX_MBEDTLS_CONFIG_CM3_H
 #define ZERO_JITTER_VEX_MBEDTLS_CONFIG_CM3_H
 
-/* Minimal bare-metal ARM Cortex-M3 MbedTLS v3.5.2 configuration for SHA-256 workload. */
+/* Minimal bare-metal ARM Cortex-M3/M33 MbedTLS v3.5.2 configuration for SHA-256 + ASN.1 DER parsing. */
 #define MBEDTLS_SHA256_C
+#define MBEDTLS_ASN1_PARSE_C
 #define MBEDTLS_NO_PLATFORM_ENTROPY
 
 #endif /* ZERO_JITTER_VEX_MBEDTLS_CONFIG_CM3_H */

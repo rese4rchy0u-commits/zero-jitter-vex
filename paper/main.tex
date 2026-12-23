@@ -16,21 +16,24 @@
 \newtheorem{definition}{Definition}
 
 \lstset{
-  basicstyle=\ttfamily\scriptsize,
+  basicstyle=\ttfamily\fontsize{6.4}{7.5}\selectfont,
   frame=single,
-  breaklines=true,
+  breaklines=false,
   columns=fullflexible,
   keepspaces=true,
   numbers=left,
   numberstyle=\tiny\color{gray},
-  numbersep=5pt,
-  xleftmargin=12pt
+  numbersep=4pt,
+  xleftmargin=11pt,
+  aboveskip=5pt,
+  belowskip=5pt,
+  captionpos=b
 }
 
 \begin{document}
 
 \title{Zero-Jitter VEX: Compiler-in-the-Loop Vulnerability Pruning,\\
-LTO Symbol-Erasure Analysis, and Physical Cortex-M33 MPU\\
+DWARF-Recovered LTO Analysis, and Hardened Cortex-M33 MPU\\
 Sandboxing for Real-Time Embedded Firmware}
 
 \author{
@@ -47,55 +50,57 @@ to acute vulnerability triage fatigue under UN~R155 and ISO/SAE~21434 when
 package-level Software Bills of Materials (SBOMs) flag every CVE in a linked
 package regardless of actual reachability. Conversely, containing genuinely
 reachable vulnerabilities via software reference monitors injects data-dependent
-latency jitter that invalidates ISO~26262 Worst-Case Execution Time (WCET)
-guarantees.
+latency jitter that complicates ISO~26262 Worst-Case Execution Time (WCET)
+budgets.
 
 We present \textbf{Zero-Jitter VEX}, a compiler-in-the-loop vulnerability
-pruning, OpenVEX attestation, and hardware-enforced sandboxing pipeline for
-hard real-time embedded systems, backed by machine-checked Lean~4 soundness
-proofs and physical ARM Cortex-M33 silicon measurements. Across
-\ZjCorpusProfiles{} executable automotive/CPS firmware profiles statically
-linked against pinned Mbed~TLS~v3.5.2 and lwIP~2.1.3 evaluated over
-\ZjCorpusCves{} real NVD CVEs (\ZjCorpusPairs{} profile--CVE pairs),
-Zero-Jitter VEX's capability-specialized section-pruning pipeline eliminates
-\textbf{\ZjSpecFpElimPct\% of false-positive alerts} (\ZjSpecFp{} residual FPs
+pruning, signed OpenVEX attestation, and hardware-enforced sandboxing pipeline
+for real-time embedded firmware, backed by machine-checked Lean~4 design proofs
+and physical ARM Cortex-M33 silicon measurements. Across \ZjCorpusProfiles{}
+automotive/CPS firmware profiles cross-compiled to \textbf{32-bit ARM
+Cortex-M33 Thumb-2 ELF binaries} (\texttt{arm-none-eabi-gcc}) against pinned
+Mbed~TLS~v3.5.2 and lwIP~2.1.3 and evaluated over \ZjCorpusCves{} NVD-audited
+CVEs (\ZjCorpusPairs{} profile--CVE pairs), Zero-Jitter VEX eliminates
+\textbf{\ZjSpLtoFpElimPct\% of false-positive alerts} (\ZjSpLtoFp{} residual FPs
 vs.\ \ZjSbomFp{} for SBOMs and \ZjSotaFp{} for standard static archive linking)
-and reduces aggregate binary footprint by \ZjSpecTotalSizeRedPct\% while
-maintaining \textbf{\ZjSpecFn{} false negatives}. Our 5-arm ablation uncovers a
-critical failure mode in post-link binary SCA---the \emph{LTO Inlining
-Symbol-Erasure Trap}: applying \texttt{nm} symbol scanning after whole-program
-\texttt{-flto} silently misses \textbf{\ZjLtoFn{}/\ZjCorpusGtAffected{}
-(\ZjLtoFnPct\%)} of truly vulnerable deployments because cross-module inlining
-erases surviving vulnerable function symbols.
+while shrinking aggregate ARM Flash by \textbf{\ZjSpLtoFlashRedPct\%}
+(\ZjSotaFlashKb\,KB $\to$ \ZjSpLtoFlashKb\,KB) and SRAM by
+\ZjSpLtoSramRedPct\% with \textbf{\ZjSpLtoFn{} false negatives}. Our 6-arm
+ablation exposes the \emph{LTO Inlining Symbol-Erasure Trap}---naive post-link
+\texttt{nm} scanning after \texttt{-flto} silently misses
+\textbf{\ZjLtoFn{}/\ZjCorpusGtAffected{} (\ZjLtoFnPct\%)} of truly vulnerable
+deployments---and resolves it via a \textbf{DWARF
+\texttt{DW\_TAG\_inlined\_subroutine}} reachability pass that recovers
+\ZjDwarfRecoveredCount{} inlined symbol instances without sacrificing LTO Flash
+savings.
 
 For reachable vulnerabilities that cannot be pruned, we build and cross-compile
-a constant-instruction-path Memory Protection Unit (MPU) trampoline evaluated
-both under deterministic QEMU Cortex-M3 \texttt{-icount shift=6}
-(\texttt{\ZjQemuProvenance}) and on \textbf{physical Arduino Uno~Q silicon}
-(STMicroelectronics STM32U585, ARM Cortex-M33~\texttt{r0p4},
-\texttt{CPUID=\ZjSilCpuid}, \texttt{\ZjSilProvenance}) using hardware
-\texttt{DWT->CYCCNT} and \texttt{ICACHE} hit/miss counters at \ZjSilFlashWs{}
-Flash wait states. On physical STM32U585 silicon with warm 2-way ICACHE, running
-real Mbed~TLS~v3.5.2 SHA-256 inside an unprivileged ARMv8-M PMSAv8 MPU domain
-adds only \textbf{+\ZjSilWarmMpuOvhd\%} cycle overhead (\ZjSilWarmGateP{} cycles
-per round-trip gate) with a \ZjSilWarmMpuJit{}-cycle noise floor (matching
-unsandboxed execution's \ZjSilWarmDirectJit{} cycles and eliminating
-\textbf{\ZjSilWarmJitElimThirtyTwoPct\%} of jitter vs.\ a 32-entry software ACL
-monitor). Cold-flush ICACHE eviction bounds worst-case preemption overhead to
-+\ZjSilColdEvictPen{} cycles (+\ZjSilColdGatePen{} cycles on the gate), while
-uncached 4-WS Flash execution eliminates \ZjSilOffJitElimThirtyTwoPct\% of
-software jitter. All \ZjSilTrapCount{}/3 live adversarial probes (core secret
-RAM theft, \texttt{XN=1} code execution, and privileged MMIO tampering) are
-hardware-trapped via physical \texttt{MemManage} exceptions. Finally, we
-mechanically verify \ZjLeanTheoremCount{} soundness, specialization, MPU
-containment, zero-jitter, and timing-injectivity theorems in
+a hardened, preemption-safe, constant-instruction-path Memory Protection Unit
+(MPU) trampoline that defeats privileged \texttt{PushStack} \texttt{PSP}
+stack-pivot attacks via hardware \texttt{PSPLIM}, \texttt{PRIVDEFENA=0}, and
+disabled core-RAM regions during unprivileged execution. Evaluated under
+deterministic QEMU Cortex-M3 (\texttt{\ZjQemuProvenance}) and on
+\textbf{physical Arduino Uno~Q silicon} (STMicroelectronics STM32U585, ARM
+Cortex-M33~\texttt{r0p4}, \texttt{CPUID=\ZjSilCpuid}, \texttt{\ZjSilProvenance})
+using hardware \texttt{DWT->CYCCNT} and \texttt{ICACHE} counters at
+\ZjSilFlashWs{} Flash wait states, isolating real Mbed~TLS~v3.5.2 SHA-256 (64\,B
+payload) adds only \textbf{+\ZjSilWarmMpuOvhd\%} mean cycle overhead
+(\ZjSilWarmGateP{} cycles/gate) at the \ZjSilWarmMpuJit{}-cycle silicon noise
+floor (eliminating \textbf{\ZjSilWarmJitElimThirtyTwoPct\%} of jitter vs.\ a
+32-entry software ACL monitor), while short-lived Stage-1 ASN.1 and DNS wire
+parsers quantify fixed gate-plus-marshaling overhead
+(+\ZjSilWarmMpuAsnOvhd\%--+\ZjSilWarmMpuDnsOvhd\%). All \ZjSilTrapCount{}/6 live
+adversarial probes (secret RAM theft, \texttt{XN=1} execution, MMIO tampering,
+below- and above-arena \texttt{PushStack} \texttt{PSP} pivots, and SCS/MPU
+register tampering) are hardware-trapped with zero \texttt{HardFault}s. Finally,
+we mechanically check \ZjLeanTheoremCount{} design-level theorems in
 Lean~\ZjLeanVersion{} with \ZjLeanSorryCount{} \texttt{sorry} placeholders.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Embedded Security, VEX, Call-Graph Pruning, Link-Time Optimization, ARMv8-M
-PMSAv8 MPU, STM32U585 Cortex-M33, Microarchitectural Cache Bounds, Real-Time
-WCET, Formal Verification, Lean~4
+Embedded Security, OpenVEX, DWARF Reachability, Link-Time Optimization, ARMv8-M
+PMSAv8 MPU, PSPLIM, STM32U585 Cortex-M33, Microarchitectural Cache Bounds,
+Real-Time WCET, Formal Verification, Lean~4
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -110,96 +115,101 @@ analysis~\cite{wilhelm2008wcet}. Unlike server workloads using dynamic shared
 libraries, bare-metal and RTOS ECU images statically link comprehensive C
 middleware stacks---prominently Mbed~TLS~\cite{mbedtls352} for cryptographic
 authentication and TLS~1.2/1.3, and lwIP~\cite{lwip213} for Ethernet, IPv4/IPv6,
-DHCP, DNS, MQTT, SNMP, and mDNS---into monolithic flash images.
+DHCP, DNS, MQTT, SNMP, and 6LoWPAN---into monolithic flash images.
 
 This architecture creates an operational deadlock across vulnerability
 management and runtime defense:
 \begin{enumerate}
-  \item \textbf{SBOM Alert Fatigue vs.\ Unsound Binary SCA.}
-  Under UN~R155 continuous vulnerability monitoring, every newly disclosed CVE
-  in a pinned library (e.g., \texttt{mbedtls@3.5.2} or \texttt{lwip@2.1.3})
-  triggers a fleet-wide alert across every ECU whose package-level SBOM lists
-  that dependency, even when the vulnerable subsystem (such as an SNMP parser
-  or TLS~1.3 server handshake) is completely absent from a CAN-FD controller or
-  OTA client. Security teams must produce auditable Vulnerability
-  Exploitability eXchange (VEX)~\cite{openvex2023} \texttt{not\_affected}
-  statements. Yet standard static archive linking (\texttt{.a} object-file
-  granularity) drags in entire translation units containing unused vulnerable
-  sibling functions, leaving substantial false-positive noise. Worse, as our
-  experiments empirically prove, combining standard post-link symbol-table
-  scanning (\texttt{nm}) with modern whole-program link-time optimization
-  (\texttt{-flto}) introduces catastrophic \emph{silent false negatives}: cross-module
-  inlining absorbs vulnerable functions into their callers and deletes their
-  standalone symbols from the final executable while keeping the vulnerable
-  machine code live.
-  \item \textbf{The Security-vs.-WCET Jitter Dilemma.}
+  \item \textbf{SBOM Alert Fatigue vs.\ Unsound Post-LTO Binary SCA.}
+  Under UN~R155 continuous monitoring, every newly disclosed CVE in a pinned
+  library (e.g., \texttt{mbedtls@3.5.2} or \texttt{lwip@2.1.3}) triggers a
+  fleet-wide alert across every ECU whose package-level SBOM lists that
+  dependency, even when the vulnerable subsystem (such as an SNMP parser or
+  TLS~1.3 server handshake) is absent from a CAN-FD controller or OTA client.
+  Security teams must emit auditable Vulnerability Exploitability eXchange
+  (VEX)~\cite{openvex2023} \texttt{not\_affected} statements. Yet standard
+  static archive linking (\texttt{.a} object-file granularity) drags in entire
+  translation units containing unused sibling functions, leaving substantial
+  false-positive noise. Worse, as our experiments empirically prove, combining
+  standard post-link symbol-table scanning (\texttt{nm}) with whole-program
+  link-time optimization (\texttt{-flto}) causes catastrophic \emph{silent false
+  negatives}: cross-module inlining absorbs vulnerable functions into callers
+  and deletes their standalone \texttt{.symtab} entries while keeping the
+  vulnerable machine instructions live.
+  \item \textbf{The Security-vs.-Timing-Predictability Dilemma.}
   When a vulnerability \emph{is} genuinely reachable (e.g.,
-  \texttt{mbedtls\_sha256} in a SecOC authenticator or
-  \texttt{mbedtls\_ssl\_handshake} in an OTA client) and cannot be patched
-  immediately due to automotive re-homologation lead times, runtime containment
-  is required. Software reference monitors (capability/ACL table lookups,
-  software fault isolation, or policy hooks) execute data-dependent branches
-  whose latency scales with policy table size $O(D)$, inflating tail latency
-  and invalidating deterministic WCET bounds. Moreover, prior embedded
-  isolation studies frequently evaluate timing only in instruction-level
-  emulators, omitting physical instruction-cache eviction and Flash wait-state
-  microarchitectural variance.
+  \texttt{mbedtls\_sha256} or \texttt{mbedtls\_asn1\_get\_tag} in an exposed
+  protocol handler) and cannot be patched immediately due to automotive
+  re-homologation lead times, runtime containment is required. Software
+  reference monitors performing dynamic policy lookups execute data-dependent
+  branches whose variance scales linearly $O(D)$ with policy table depth $D$,
+  while $O(1)$ software bitmask checks preserve flat timing only by sacrificing
+  hardware memory isolation against memory-corruption exploits. Moreover, prior
+  bare-metal ARMv7-M/v8-M isolation designs often overlook subtle hardware
+  exception-stacking (\texttt{PushStack}) \texttt{PSP} pivot attacks or omit
+  physical instruction-cache eviction and Flash wait-state characterization.
 \end{enumerate}
 
-\textbf{Our Approach: Zero-Jitter VEX.} We bridge compiler-in-the-loop
-reachability pruning, sound OpenVEX attestation, formal Lean~4 verification,
-and physical silicon hardware MPU sandboxing into a unified framework.
-Zero-Jitter VEX (i)~specializes embedded libraries from declarative ECU
-capability manifests prior to link-time symbol erasure, breaking monolithic
-dispatch tables without inducing LTO false negatives; (ii)~binds cryptographically
-attested OpenVEX \texttt{not\_affected} records to verified binary digests;
-(iii)~isolates remaining reachable untrusted kernels inside constant-path
-ARMv7-M / ARMv8-M PMSAv8 hardware MPU domains; and (iv)~quantifies both
-instruction-level determinism (\texttt{L2-QEMU-ICOUNT}) and real physical
-silicon microarchitectural cache/wait-state variance
-(\texttt{L3-STM32U585-M33-PMU}) on an Arduino Uno~Q (STM32U585 Cortex-M33).
+\textbf{Our Approach: Zero-Jitter VEX.} We unify capability-driven compile-time
+specialization, DWARF \texttt{DW\_TAG\_inlined\_subroutine} reachability
+attestation, signed OpenVEX emission, Lean~4 design verification, and hardened
+ARMv7-M/v8-M PMSAv8 MPU sandboxing into a single artifact-backed pipeline.
+Zero-Jitter VEX (i)~specializes embedded libraries from compact declarative ECU
+capability manifests (\ZjManifestLoc{} directives total) prior to linking with
+section garbage collection and \texttt{-flto}; (ii)~resolves both cross-TU
+\texttt{-flto} and intra-TU \texttt{-O2} inlined calls directly from linked ELF
+DWARF debug information (\texttt{DW\_TAG\_inlined\_subroutine} +
+\texttt{DW\_AT\_abstract\_origin}), achieving zero false negatives without
+forfeiting LTO Flash savings; (iii)~confines surviving untrusted kernels inside
+a hardened, \texttt{PushStack}-safe hardware MPU domain; and (iv)~characterizes
+both instruction-level determinism (\texttt{L2-QEMU-ICOUNT}) and physical
+STM32U585 Cortex-M33 silicon microarchitectural bounds
+(\texttt{L3-STM32U585-M33-PMU}) across crypto and short-lived parser workloads.
 
 \textbf{Summary of Contributions.} This paper makes five artifact-backed
 contributions:
 \begin{itemize}
-  \item \textbf{Real Embedded Firmware Corpus with Independent Ground Truth
-  (Section~\ref{sec:corpus}):} We build an open, reproducible 10-profile
-  automotive/CPS corpus statically linked against pinned Mbed~TLS~v3.5.2 and
-  lwIP~2.1.3 and mapped to \ZjCorpusCves{} real NVD CVEs (\ZjCorpusPairs{}
-  profile--CVE pairs) with independent source-level reachability ground truth
-  strictly decoupled from linker garbage collection.
-  \item \textbf{Capability-Specialized Pruning \& Discovery of the LTO Inlining
-  Trap (Section~\ref{sec:eval_corpus}):} Across a 5-arm progressive ablation
-  over 40 executable binaries, Zero-Jitter VEX eliminates \ZjSpecFpElimPct\% of
-  false positives (\ZjSbomFp{} $\to$ \ZjSpecFp{}, \ZjSpecResidFpRedPct\% fewer
-  residual FPs than SOTA static linking) and reduces aggregate binary size by
-  \ZjSpecTotalSizeRedPct\% with \ZjSpecFn{} false negatives. We empirically
-  expose and quantify the \emph{LTO Inlining Trap}, where naive post-LTO
-  \texttt{nm} scanning silently misses \ZjLtoFn{}/\ZjCorpusGtAffected{}
-  (\ZjLtoFnPct\%) of truly affected deployments.
-  \item \textbf{Dual-Provenance Evaluation: QEMU \texttt{-icount} + Physical
-  STM32U585 Cortex-M33 Silicon (Sections~\ref{sec:eval_qemu}--\ref{sec:eval_silicon}):}
-  We cross-compile our constant-path MPU + \texttt{SVC \#0} trampoline for both
-  ARMv7-M Cortex-M3 (QEMU \texttt{\ZjQemuBoard}, \texttt{\ZjQemuProvenance})
-  and physical ARMv8-M Cortex-M33~\texttt{r0p4} silicon on an Arduino Uno~Q
-  (\texttt{STM32U585}, \texttt{CPUID=\ZjSilCpuid}, \texttt{\ZjSilProvenance}).
-  Using real hardware \texttt{DWT->CYCCNT} and \texttt{ICACHE->HMONR/MMONR}
-  counters across warm 2-way ICACHE, cold-flush eviction, and uncached 4-WS
-  Flash regimes, we bound exact microarchitectural cache variance
-  (+\ZjSilColdEvictPen{} cycles cold eviction; \ZjSilWarmMpuJit{}-cycle warm
-  noise floor vs.\ \ZjSilWarmDirectJit{} cycles unsandboxed) while eliminating
-  \ZjSilWarmJitElimThirtyTwoPct\%--\ZjSilWarmJitElimSixtyFourPct\% of software
-  ACL jitter and trapping \ZjSilTrapCount{}/3 live adversarial attacks via
-  physical \texttt{MemManage} exceptions.
-  \item \textbf{Machine-Checked Lean~4 Formal Soundness Proofs
-  (Section~\ref{sec:formal}):} We formalize and mechanically check
-  \ZjLeanTheoremCount{} theorems in Lean~\ZjLeanVersion{} (\ZjLeanSorryCount{}
-  \texttt{sorry}, zero custom axioms) covering zero-FN VEX emission,
-  specialization monotonicity, ARMv8-M/v7-M MPU secret integrity, constant-path
-  zero jitter, and \texttt{-icount shift=6} SysTick injectivity.
-  \item \textbf{Zero-Hallucination Reproducible Artifact Pipeline:} Every number
-  and vector figure in this manuscript is programmatically generated from
-  verified JSON/binary captures bound by SHA-256 provenance headers.
+  \item \textbf{NVD-Audited 32-Bit ARM Cortex-M33 ELF Corpus
+  (Section~\ref{sec:corpus}):} We build a reproducible 10-profile automotive
+  corpus cross-compiled to 32-bit Thumb-2 ARM Cortex-M33 ELF binaries
+  (50 ELF images plus 50 native host executables) against pinned
+  Mbed~TLS~v3.5.2 and lwIP~2.1.3 and mapped to \ZjCorpusCves{} NVD-audited CVEs
+  (\ZjCorpusPairs{} pairs) with independent source-level reachability ground
+  truth.
+  \item \textbf{6-Arm Ablation, LTO Inlining Trap, \& DWARF Recovery
+  (Section~\ref{sec:eval_corpus}):} We quantify the \emph{LTO Inlining
+  Symbol-Erasure Trap} (\ZjLtoFn{}/\ZjCorpusGtAffected{} = \ZjLtoFnPct\% silent
+  FNs under \texttt{-flto + nm}) and close it via a DWARF
+  \texttt{DW\_TAG\_inlined\_subroutine} pass (\ZjDwarfRecoveredCount{} inlined
+  instances recovered), eliminating \ZjSpLtoFpElimPct\% of FPs
+  (\ZjSbomFp{} $\to$ \ZjSpLtoFp{}, \ZjSpLtoResidFpRedPct\% fewer residual FPs
+  than SOTA \texttt{.a} linking) and shrinking ARM Flash by
+  \ZjSpLtoFlashRedPct\% and SRAM by \ZjSpLtoSramRedPct\% with \ZjSpLtoFn{} FNs.
+  \item \textbf{Hardened \texttt{PushStack}-Safe ARMv8-M/v7-M MPU Trampoline
+  (Section~\ref{sec:design_mpu}):} We identify and close the ARMv7-M/v8-M
+  privileged \texttt{PushStack} \texttt{PSP} stack-pivot attack by combining
+  hardware \texttt{PSPLIM}, \texttt{PRIVDEFENA=0}, disabled Core SRAM/Secret
+  regions during sandbox execution, preemption-safe \texttt{cpsid i}/\texttt{cpsie i}
+  state transitions, $O(1)$ register scrubbing, and strict \texttt{PSP} bounds
+  checks---verified live across 6/6 adversarial probes (\texttt{A1}--\texttt{A5})
+  with zero \texttt{HardFault}s on both QEMU Cortex-M3 and physical STM32U585
+  Cortex-M33 silicon.
+  \item \textbf{Dual-Provenance Multi-Workload Silicon Evaluation
+  (Sections~\ref{sec:eval_qemu}--\ref{sec:eval_silicon}):} On physical Arduino
+  Uno~Q STM32U585 silicon (\texttt{CPUID=\ZjSilCpuid}) at \ZjSilFlashWs{} Flash
+  wait states, we evaluate Mbed~TLS SHA-256, real Mbed~TLS \texttt{asn1parse.c}
+  DER parsing, and DNS wire parsing with arena marshaling alongside both an
+  $O(D)$ software ACL monitor and an $O(1)$ software bitmask baseline across
+  Warm ICACHE, Cold-Flush eviction, and Uncached Flash regimes, providing an
+  observed-maximum isolation-overhead bound for preemption-aware timing budgets.
+  \item \textbf{Machine-Checked Lean~4 Design Verification
+  (Section~\ref{sec:formal}):} We mechanically verify \ZjLeanTheoremCount{}
+  theorems in Lean~\ZjLeanVersion{} (\ZjLeanSorryCount{} \texttt{sorry}, zero
+  custom axioms), including explicit counterexample witnesses proving why both
+  \texttt{PSPLIM} and \texttt{PRIVDEFENA=0} are necessary against
+  \texttt{PushStack} pivots, straight-line gate constant cost, and the exact
+  mod-5 phase-aligned injectivity and $\pm 1$-instruction unaligned bound of
+  QEMU \texttt{-icount shift=6}.
 \end{itemize}
 
 \section{Background and Threat Model}
@@ -212,13 +222,12 @@ manufacturers and Tier-1 suppliers to continuously triage disclosed CVEs across
 deployed ECU fleets and produce auditable evidence whenever a disclosed CVE is
 claimed non-exploitable (via OpenVEX~\cite{openvex2023}
 \texttt{not\_affected} documents). Second, ISO~26262~\cite{iso26262} requires
-safety-relevant control loops (e.g., CAN-FD SecOC frame authentication,
-motor/braking actuation, zonal Ethernet gateways) to satisfy provable WCET
-deadlines~\cite{wilhelm2008wcet}. Any mitigation mechanism that adds unbounded
-or data-dependent runtime latency variance forces conservative WCET
-over-provisioning or violates scheduling feasibility.
+safety-relevant control loops (e.g., CAN-FD SecOC authentication, actuation,
+zonal gateways) to satisfy provable WCET deadlines~\cite{wilhelm2008wcet}. Any
+mitigation adding unbounded or data-dependent runtime variance forces
+conservative WCET over-provisioning or breaks schedulability.
 
-\subsection{Hardware Protection on ARMv7-M and ARMv8-M Microcontrollers}
+\subsection{ARMv7-M/v8-M MPU Semantics \& the \texttt{PushStack} Pitfall}
 Microcontroller-class ECUs (ARM Cortex-M3/M4/M7/M33) lack virtual-memory MMUs
 but integrate deterministic hardware Memory Protection Units (MPUs):
 \begin{itemize}
@@ -228,323 +237,440 @@ but integrate deterministic hardware Memory Protection Units (MPUs):
   \item \textbf{ARMv8-M PMSAv8~\cite{armv8m_arm}} (e.g., physical STM32U585
   Cortex-M33~\texttt{r0p4}~\cite{stm32u5_rm0456} on Arduino Uno~Q): Replaces
   power-of-two sizing with arbitrary 32-byte-aligned base/limit descriptors
-  (\texttt{MPU\_RBAR}, \texttt{MPU\_RLAR}) and memory attribute indirection
-  (\texttt{MPU\_MAIR0/1}), plus hardware stack limit registers
+  (\texttt{MPU\_RBAR}, \texttt{MPU\_RLAR}), memory attribute indirection
+  (\texttt{MPU\_MAIR0/1}), and hardware stack limit registers
   (\texttt{MSPLIM}/\texttt{PSPLIM}).
 \end{itemize}
-In both architectures, setting \texttt{MPU\_CTRL = ENABLE | PRIVDEFENA}
-(\texttt{0x05}) allows privileged kernel code to retain full default memory
-access while restricting unprivileged Thread Mode (\texttt{CONTROL.nPRIV=1})
-strictly to explicitly configured MPU regions. Any unauthorized data access
-or Execute-Never (\texttt{XN=1}) instruction fetch raises a synchronous
-\texttt{MemManage} hardware exception with exact fault status bits in
-\texttt{SCB\_CFSR} (\texttt{DACCVIOL}, \texttt{IACCVIOL}, \texttt{MMARVALID})
-and the exact faulting address in \texttt{SCB\_MMFAR}.
+In unprivileged Thread Mode (\texttt{CONTROL.nPRIV=1}), any unauthorized data
+access raises a synchronous \texttt{MemManage} exception setting
+\texttt{SCB\_CFSR.DACCVIOL}; when \texttt{SCB\_CFSR.MMARVALID} is set (which
+applies to \texttt{DACCVIOL} data faults, not \texttt{IACCVIOL} instruction
+fetches or \texttt{MSTKERR} stacking faults), \texttt{SCB\_MMFAR} records the
+exact faulting data address. Unauthorized instruction fetches from an
+Execute-Never (\texttt{XN=1}) region raise \texttt{MemManage} with
+\texttt{IACCVIOL}.
+
+\textbf{Critical Hardware Subtlety: Privileged \texttt{PushStack} Pivots.}
+A widespread pitfall in bare-metal Cortex-M sandboxes is leaving
+\texttt{MPU\_CTRL.PRIVDEFENA=1} and privileged-RW Core SRAM regions enabled
+while running unprivileged code. Per the ARMv7-M and ARMv8-M architecture
+manuals~\cite{armv7m_arm,armv8m_arm}, when unprivileged code executes
+\texttt{SVC \#0} (or triggers any exception), the hardware \texttt{PushStack()}
+sequence writes an 8-word exception frame to \texttt{PSP-32} \emph{using
+privileged memory permissions}. If an attacker compromises the sandbox, pivots
+\texttt{PSP} into Core Secret RAM (\texttt{0x20008020}) or privileged MMIO
+(\texttt{0x40030420}), and executes \texttt{SVC \#0}, hardware exception entry
+silently overwrites trusted memory before \texttt{SVC\_Handler} executes its
+first instruction! Section~\ref{sec:design_mpu} eliminates this attack from
+\emph{both} below and above the sandbox arena.
 
 \subsection{Adversary Model and Trusted Computing Base}
 We assume a network- or bus-adjacent attacker capable of sending arbitrary
-malformed CAN-FD, Ethernet, IPv6/ICMPv6, DHCP, DNS, MQTT, SNMP, mDNS, or TLS
+malformed CAN-FD, Ethernet, IPv6, DHCP, DNS, MQTT, SNMP, 6LoWPAN, ASN.1, or TLS
 frames to an ECU. If a reachable library routine contains a memory safety or
-logic flaw (e.g., CWE-120/125/416/787), the attacker may obtain arbitrary
-read/write or control-flow hijacking within the unprivileged library context.
-Specifically, the attacker attempts three post-exploitation goals:
+logic flaw (e.g., CWE-121/125/415/416/787), the attacker may achieve arbitrary
+read/write or control-flow hijacking inside the unprivileged sandbox context,
+and attempts five concrete post-exploitation goals:
 \begin{enumerate}
-  \item \textbf{A1 (Core Key Exfiltration / Tampering):} Reading or overwriting
-  privileged cryptographic key material in trusted core SRAM.
-  \item \textbf{A2 (Data-RAM Code Execution):} Redirecting execution to
+  \item \textbf{A1 (Core Secret Exfiltration/Tampering):} Reading or
+  overwriting privileged cryptographic keys in Core Secret SRAM.
+  \item \textbf{A2 (Data-RAM Code Execution):} Redirecting control flow to
   attacker-controlled bytes inside the sandbox data arena (violating W\^{}X).
-  \item \textbf{A3 (Privileged Peripheral MMIO Hijacking):} Reading or modifying
-  privileged peripheral control registers (e.g., UART, CAN controller, or
-  STM32U585 \texttt{ICACHE\_CR} to degrade timing guarantees).
+  \item \textbf{A3 (Privileged Peripheral MMIO Hijacking):} Reading or
+  modifying peripheral control registers (e.g., UART0 or STM32U585
+  \texttt{ICACHE\_CR}).
+  \item \textbf{A4 (Privileged \texttt{PushStack} \texttt{PSP} Stack-Pivot):}
+  Pointing \texttt{PSP} below the arena into Core Secret SRAM (\textbf{A4a}) or
+  above the arena into privileged MMIO (\textbf{A4b}) and issuing
+  \texttt{SVC \#0} to weaponize hardware exception stacking.
+  \item \textbf{A5 (SCS/MPU/CONTROL Escalation):} Executing
+  \texttt{MSR CONTROL, \#0} or writing \texttt{MPU\_CTRL} in the System Control
+  Space (\texttt{0xE000E000--0xE000EFFF}).
 \end{enumerate}
 
-\textbf{TCB.} The compiler/linker pipeline, ECU capability manifest, privileged
-core startup and exception handlers (\texttt{Reset\_Handler},
-\texttt{SVC\_Handler}, \texttt{MemManage\_Handler}), and silicon MPU/DWT
-hardware constitute the TCB. Side-channel attacks on shared microarchitectural
-state beyond instruction-cache timing bounds (e.g., electromagnetic/power DPA)
+\textbf{TCB and Explicit Scope Boundaries.}
+The compiler/linker toolchain, ECU capability manifest, privileged startup and
+exception handlers (\texttt{Reset\_Handler}, \texttt{SVC\_Handler},
+\texttt{MemManage\_Handler}, \texttt{BusFault\_Handler},
+\texttt{UsageFault\_Handler}), and silicon MPU/DWT/PSPLIM hardware constitute
+the TCB. We explicitly document four scope boundaries:
+(i)~\textbf{DMA controllers} (e.g., STM32U585 GPDMA/LPDMA) bypass CPU MPU
+checks and are either disabled or trusted inside the TCB (DMA isolation requires
+hardware MPC/GTZC or bus-master mediation as in D-Box~\cite{mera2022dbox});
+(ii)~\textbf{Floating-Point Unit (FPU)} is explicitly disabled
+(\texttt{SCB\_CPACR=0}, \texttt{-mfloat-abi=soft}), eliminating lazy FP
+stacking variance and FP register leakage across the sandbox boundary;
+(iii)~\textbf{Single-Domain Flash RO/X} places sandboxed library code in
+shared read-only/executable Bank~2 Flash (preventing code modification, while
+leaving code-reuse gadgets within Flash subject to complementary
+execute-only~\cite{kwon2019usfi} or CFI~\cite{almakhdhub2020muarmor} defenses);
+and (iv)~\textbf{Infinite-Loop DoS} inside a compromised sandbox cannot
+directly corrupt core state but can exhaust its WCET slice unless bounded by a
+privileged hardware timer/watchdog (SysTick/IWDG) interrupt, which we discuss
+in Section~\ref{sec:security_analysis}. Electromagnetic/power DPA side channels
 are out of scope.
 
 \section{Zero-Jitter VEX System Design}
 \label{sec:design}
 
-Zero-Jitter VEX consists of three tightly integrated stages: (1)~capability-driven
-compile-time specialization and pre-inlining VEX attestation; (2)~constant-path
-hardware MPU domain sandboxing for surviving reachable kernels; and
-(3)~cryptographically bound OpenVEX document generation.
+Zero-Jitter VEX integrates three stages: (1)~capability-driven compile-time
+specialization with DWARF \texttt{DW\_TAG\_inlined\_subroutine} reachability
+attestation; (2)~a hardened, \texttt{PushStack}-safe ARMv7-M/v8-M hardware MPU
+trampoline for surviving reachable kernels; and (3)~cryptographically signed
+OpenVEX attestation generation.
 
-\subsection{Stage 1: Capability Specialization \& Pre-Inlining VEX}
+\subsection{Stage 1: Capability Specialization \& DWARF-Recovered LTO VEX}
 \label{sec:design_pruning}
-Traditional embedded toolchains build third-party libraries once as monolithic
-static archives (\texttt{libmbedcrypto.a}, \texttt{libmbedx509.a},
-\texttt{libmbedtls.a}, \texttt{liblwip.a}) and link each ECU application against
-them. We analyze four progressive link/pruning granularities:
-\begin{itemize}
+Traditional embedded toolchains build third-party C libraries once as
+monolithic static archives (\texttt{libmbedcrypto.a}, \texttt{libmbedx509.a},
+\texttt{libmbedtls.a}, \texttt{liblwip.a}). We analyze six progressive
+compilation and SCA regimes:
+\begin{enumerate}
+  \item \textbf{Package SBOM (\texttt{baseline\_sbom}):} Flags every CVE in any
+  linked library package regardless of call-graph reachability.
   \item \textbf{Object-File Granularity (\texttt{baseline\_sota}):} Standard
-  \texttt{-O2} linking pulls in entire \texttt{.o} members from each \texttt{.a}
-  archive whenever any single symbol in that object file is referenced, dragging
-  in unrelated vulnerable functions residing in the same translation unit (e.g.,
-  referencing \texttt{mbedtls\_ssl\_handshake} pulls all of \texttt{ssl\_tls.o},
-  including unused \texttt{mbedtls\_ssl\_session\_reset},
-  \texttt{mbedtls\_ssl\_set\_hostname}, and
-  \texttt{mbedtls\_ssl\_get\_verify\_result}).
+  \texttt{-O2} static archive linking pulls in entire \texttt{.o} members
+  whenever one symbol is referenced, dragging in unused vulnerable sibling
+  functions in the same translation unit.
   \item \textbf{Function-Section GC (\texttt{treatment\_gc}):} Compiling with
   \texttt{-ffunction-sections -fdata-sections} and linking with
-  \texttt{-Wl,--gc-sections} (ELF) or \texttt{-Wl,-dead\_strip} (Mach-O)
-  eliminates unused sibling functions within pulled object files, but cannot
-  prune functions referenced through \emph{monolithic static dispatch tables}.
-  For instance, Mbed~TLS's \texttt{mbedtls\_ssl\_handshake()} statically
-  references both client and server handshake steps when
-  \texttt{MBEDTLS\_SSL\_SRV\_C} is defined; similarly, lwIP's
-  \texttt{lwip\_cyclic\_timers[]} in \texttt{timeouts.c} unconditionally
-  references \texttt{dhcp\_coarse\_tmr} whenever \texttt{LWIP\_DHCP=1}, keeping
-  \texttt{dhcp.o} alive in static-IP ECUs.
-  \item \textbf{Naive Post-LTO Symbol Scanning (\texttt{ablation\_lto\_naive\_nm}):}
-  Enabling whole-program \texttt{-flto} shrinks code size further, but cross-module
-  inlining folds small or single-caller vulnerable functions directly into
-  \texttt{main()} and strips their symbol-table entries. Any post-link binary
-  SCA tool querying \texttt{nm} or ELF \texttt{.symtab} then falsely declares
-  those CVEs absent---a silent false negative.
-  \item \textbf{Zero-Jitter VEX Capability Specialization
-  (\texttt{treatment\_specialized}):} Each ECU profile specifies a minimal
-  capability manifest (e.g., \texttt{ZJVEX\_SPEC\_NO\_TLS\_SRV},
-  \texttt{ZJVEX\_SPEC\_ECDSA\_ONLY}, \texttt{ZJVEX\_LWIP\_DHCP=0}) that disables
-  inactive compile-time dispatch hooks before linking with function-section GC,
-  \emph{preserving pre-inlining symbol provenance} for sound VEX attestation.
-\end{itemize}
+  \texttt{-Wl,--gc-sections} removes unreferenced sibling functions, but cannot
+  prune functions anchored by \emph{monolithic static dispatch tables} (e.g.,
+  Mbed~TLS's \texttt{mbedtls\_ssl\_handshake()} calling both client and server
+  steps when \texttt{MBEDTLS\_SSL\_SRV\_C} is set, or lwIP's
+  \texttt{lwip\_cyclic\_timers[]} referencing \texttt{dhcp\_coarse\_tmr} when
+  \texttt{LWIP\_DHCP=1}).
+  \item \textbf{Naive Post-LTO \texttt{nm} (\texttt{ablation\_lto\_naive\_nm}):}
+  Enabling whole-program \texttt{-flto} shrinks ARM Flash further, but
+  cross-module inlining folds small/single-caller vulnerable functions directly
+  into callers and erases their \texttt{.symtab} entries. Post-link \texttt{nm}
+  scanning then falsely declares live vulnerabilities absent---a silent false
+  negative.
+  \item \textbf{Capability Specialization + GC (\texttt{treatment\_specialized}):}
+  Each ECU profile declares a compact capability manifest
+  (\ZjManifestLoc{} total preprocessor directives across all 5 specialized
+  library variants, e.g., \texttt{ZJVEX\_SPEC\_NO\_TLS\_SRV},
+  \texttt{ZJVEX\_SPEC\_ECDSA\_ONLY}, \texttt{ZJVEX\_LWIP\_DHCP=0}) that prunes
+  inactive compile-time dispatch hooks before linker GC.
+  \item \textbf{Capability Specialization + LTO + DWARF
+  (\texttt{treatment\_specialized\_lto\_dwarf}):} Rather than sacrificing
+  \texttt{-flto} Flash savings to avoid the LTO Inlining Trap, Zero-Jitter VEX
+  compiles specialized libraries with \texttt{-O2 -g -flto} and runs a
+  post-link \textbf{DWARF \texttt{DW\_TAG\_inlined\_subroutine} reachability
+  pass} over the linked ELF \texttt{.debug\_info} (via \texttt{arm-none-eabi-readelf
+  --debug-dump=info} on ARM/Linux ELF, or \texttt{dsymutil}+\texttt{dwarfdump}
+  on macOS Mach-O). By unioning defined \texttt{.symtab} text symbols with
+  every concrete (\texttt{DW\_AT\_low\_pc}/\texttt{DW\_AT\_ranges})
+  \texttt{DW\_TAG\_subprogram} and every \texttt{DW\_TAG\_inlined\_subroutine}
+  resolved through \texttt{DW\_AT\_abstract\_origin}, this pass recovers
+  \emph{both} cross-TU \texttt{-flto} inlining and intra-TU \texttt{-O2}
+  inlining while retaining full LTO Flash/SRAM reduction and stripping
+  \texttt{.debug\_info} from the flashed production image.
+\end{enumerate}
 
-For every CVE whose tracked symbols are absent after sound pre-inlining GC,
-Zero-Jitter VEX emits an OpenVEX~\cite{openvex2023} statement with status
-\texttt{not\_affected}, justification \texttt{vulnerable\_code\_not\_present},
-and a SHA-256 attestation digest binding the VEX JSON, capability manifest, and
-compiled firmware binary.
+For every CVE absent from the union of \texttt{.symtab} and live DWARF DIEs,
+Zero-Jitter VEX emits an OpenVEX~\cite{openvex2023} \texttt{not\_affected}
+record (\texttt{vulnerable\_code\_not\_present}) bound to the compiled firmware
+SHA-256 digest and signed inside a DSSE/in-toto envelope (ECDSA-P256 or
+Ed25519) using the OEM CI build key, preventing downstream tampering or
+downgrade attacks.
 
-\subsection{Stage 2: Constant-Path ARMv7-M / ARMv8-M PMSAv8 MPU Trampoline}
+\subsection{Stage 2: Hardened \texttt{PushStack}-Safe MPU Trampoline}
 \label{sec:design_mpu}
-When a CVE resides in code that \emph{is} reachable (or when an ECU runs an
-exposed cryptographic/network parser), Zero-Jitter VEX confines that kernel
-inside an unprivileged hardware MPU protection domain. Table~\ref{tab:mpu_map}
-summarizes the exact PMSAv8 memory map deployed on the physical STM32U585
-Cortex-M33 (and its corresponding ARMv7-M layout on QEMU \texttt{mps2-an385}).
+When a CVE resides in reachable code (e.g., cryptographic or wire-protocol
+parsers), Zero-Jitter VEX confines the kernel inside an unprivileged hardware
+MPU domain. Table~\ref{tab:mpu_map} details the exact ARMv8-M PMSAv8 memory
+map on physical STM32U585 silicon across both privileged core mode and active
+unprivileged sandbox mode (with an analogous ARMv7-M PMSAv7 layout on QEMU
+\texttt{mps2-an385}).
 
 \begin{table}[t]
 \centering
-\caption{ARMv8-M PMSAv8 Hardware MPU Memory Map on Physical STM32U585
-Cortex-M33 (Arduino Uno~Q, Bank~2 Flash \texttt{0x081E0000}).}
+\caption{Hardened ARMv8-M PMSAv8 MPU Map on Physical STM32U585 Cortex-M33
+(Bank~2 Flash \texttt{0x081E0000}). During sandbox execution, \texttt{PRIVDEFENA=0}
+and Regions~1--2 are disabled so Region~3 is the \emph{only} writable memory in
+the entire 4\,GB address space, defeating privileged \texttt{PushStack} pivots.}
 \label{tab:mpu_map}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}cllll@{}}
+\begin{tabular}{@{}clllll@{}}
 \toprule
-\textbf{Reg.} & \textbf{Address Range} & \textbf{Size} & \textbf{Privileged / Unpriv.} & \textbf{XN / Mode} \\
+\textbf{Reg.} & \textbf{Address Range} & \textbf{Size} & \textbf{Core Mode} & \textbf{Sandbox Mode} & \textbf{Purpose} \\
 \midrule
-0 & \texttt{0x081E0000--0x081FFFFF} & 128\,KB & RO / RO & X (Bank~2 Flash) \\
-1 & \texttt{0x20000000--0x20007FFF} & 32\,KB  & RW / \textbf{None} & XN (Core SRAM) \\
-2 & \texttt{0x20008000--0x20008FFF} & 4\,KB   & RW / \textbf{None} & XN (Core Secret) \\
-3 & \texttt{0x20020000--0x2002FFFF} & 64\,KB  & RW / RW (gated) & \textbf{XN} (Sandbox) \\
-BG & \texttt{0x40000000--0x5FFFFFFF} & MMIO   & RW / \textbf{None} & \texttt{PRIVDEFENA=1} \\
+0 & \texttt{0x081E0000--0x081FFFFF} & 128\,KB & RO, X & RO, X & Bank~2 Flash \\
+1 & \texttt{0x20000000--0x20007FFF} & 32\,KB  & Priv RW, XN & \textbf{Disabled} & Core SRAM \\
+2 & \texttt{0x20008000--0x20008FFF} & 4\,KB   & Priv RW, XN & \textbf{Disabled} & Core Secret \\
+3 & \texttt{0x20020000--0x2002FFFF} & 64\,KB  & Disabled & \textbf{RW/RW, XN} & Sandbox Arena \\
+BG & \texttt{0x40000000--0x5FFFFFFF} & MMIO   & \texttt{PRIVDEFENA=1} & \textbf{\texttt{PRIVDEFENA=0}} & Peripherals \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Listing~\ref{lst:trampoline} shows the exact Thumb-2 instruction sequence of our
-ARMv8-M PMSAv8 trampoline (\texttt{mpu\_sandbox\_call} in
-\texttt{benchmarks/stm32u585\_hil/startup.c}). Notice two critical design
-properties:
+Listing~\ref{lst:trampoline} shows the exact Thumb-2 instruction sequence of
+our hardened ARMv8-M trampoline (\texttt{mpu\_sandbox\_call} in
+\texttt{benchmarks/stm32u585\_hil/startup.c}). It enforces five architectural
+invariants on an $O(1)$ branch-free path:
 \begin{enumerate}
-  \item \textbf{Zero Branches in Entry and Exit Gates:} Entry saves the
-  privileged \texttt{MSP} and resume \texttt{PC}, writes constant
-  \texttt{MPU\_RNR/RBAR/RLAR} descriptors for Region~3, issues
-  \texttt{DSB; ISB}, switches to the sandbox Process Stack Pointer
-  (\texttt{PSP}), drops to Unprivileged Thread Mode (\texttt{CONTROL=3; ISB}),
-  invokes the sandboxed kernel via \texttt{BLX}, and returns via
-  \texttt{SVC \#0}. Because neither entry nor exit scans a dynamic policy table
-  or executes data-dependent branches, the retired instruction count is strictly
-  constant ($O(1)$).
-  \item \textbf{Dedicated Privileged Handler Stack \& Unified Fault Recovery:}
-  Both \texttt{SVC\_Handler} and \texttt{MemManage\_Handler} immediately switch
-  \texttt{MSP} to a dedicated privileged handler stack
-  (\texttt{g\_handler\_stack\_top}) so C handler frames never overlap the saved
-  core stack, disable Region~3 (\texttt{MPU\_RLAR = 0; DSB; ISB}), clear
-  \texttt{CONTROL = 0}, synthesize a clean 8-word ARMv8-M exception frame on
-  \texttt{g\_core\_saved\_msp - 32}, and return cleanly via
-  \texttt{EXC\_RETURN = 0xFFFFFFF9}. Even if an attacker corrupts the sandbox
-  \texttt{PSP} or triggers \texttt{DACCVIOL}/\texttt{IACCVIOL}, privileged core
-  recovery is deterministic and non-corruptible.
+  \item \textbf{Preemption-Safe Critical Section:} \texttt{cpsid i} masks
+  configurable interrupts while saving \texttt{g\_core\_saved\_msp},
+  \texttt{g\_core\_return\_pc}, and \texttt{g\_in\_sandbox} and updating
+  PMSAv8 descriptors; \texttt{cpsie i} restores \texttt{PRIMASK=0} immediately
+  prior to \texttt{msr control, r5; isb} so \texttt{SVC \#0} and fault
+  exceptions remain enabled.
+  \item \textbf{Bidirectional \texttt{PushStack} Defense:} Before dropping
+  privilege, the trampoline sets hardware \texttt{PSPLIM = 0x20020000} (trapping
+  any below-arena \texttt{PSP} pivot into Core SRAM/Secret with
+  \texttt{UsageFault STKOF}), disables Regions~1 and~2 (\texttt{MPU\_RLAR=0}),
+  and clears \texttt{MPU\_CTRL.PRIVDEFENA=0} (\texttt{MPU\_CTRL=0x01}). Because
+  Region~3 is now the \emph{sole writable region in the 4\,GB address space},
+  even a hardware-privileged \texttt{PushStack()} write targeting Core Secret
+  RAM (on ARMv7-M without \texttt{PSPLIM}) or above-arena MMIO traps
+  synchronously with \texttt{MemManage MSTKERR} (\texttt{0x00000010}) without
+  modifying a single trusted byte!
+  \item \textbf{$O(1)$ Register Scrubbing \& Soft-Float Isolation:} General
+  registers \texttt{r3} and \texttt{r5--r12} are zeroed unconditionally before
+  \texttt{blx r4}, and \texttt{SCB\_CPACR=0} disables the FPU, preventing
+  caller-register or FP-state leakage into the sandbox.
+  \item \textbf{Priority Ordering \& Assembly-First Handler Prologues:}
+  \texttt{Reset\_Handler} sets \texttt{SCB\_SHPR1=0} (highest configurable
+  priority for \texttt{MemManage}/\texttt{BusFault}/\texttt{UsageFault}) and
+  \texttt{SCB\_SHPR2=0x80000000} (lower priority for \texttt{SVCall}) so
+  stacking faults on \texttt{SVC \#0} dispatch directly to their dedicated fault
+  handlers without escalating to \texttt{HardFault}. Every exception prologue
+  executes \texttt{MPU\_CTRL=0x05; DSB; ISB} in pure assembly \emph{before}
+  touching any RAM or switching \texttt{MSP} to the dedicated
+  \texttt{g\_handler\_stack\_top}.
+  \item \textbf{Strict \texttt{PSP} Bounds Check \& \texttt{SVCALLPENDED}
+  Clear:} \texttt{svc\_handle\_c} validates
+  $\texttt{PSP} \in [\texttt{0x20020000}, \texttt{0x2002FFE0}]$ and 4-byte
+  alignment before reading the scalar return word \texttt{r0}, while
+  \texttt{fault\_handle\_c} clears \texttt{SCB\_CFSR} and
+  \texttt{SCB\_SHCSR.SVCALLPENDED} (bit~15) so a faulted \texttt{SVC \#0} can
+  never tail-chain into \texttt{SVC\_Handler} upon recovery.
 \end{enumerate}
 
-\begin{lstlisting}[caption={Constant-instruction-path ARMv8-M PMSAv8 MPU
-trampoline (\texttt{benchmarks/stm32u585\_hil/startup.c}).},label={lst:trampoline}]
+\begin{lstlisting}[caption={Hardened ARMv8-M PMSAv8+\texttt{PSPLIM} trampoline (\texttt{startup.c}).},label={lst:trampoline}]
 mpu_sandbox_call:
   push  {r4-r11, lr}
-  ldr   r4, =g_core_saved_msp     @ save privileged MSP
-  mrs   r5, msp
-  str   r5, [r4]
-  ldr   r4, =g_core_return_pc     @ save privileged resume PC
-  adr   r5, 1f
-  orr   r5, r5, #1
-  str   r5, [r4]
-  ldr   r4, =0xE000ED98           @ MPU_RNR = 3 (Sandbox Arena)
-  movs  r5, #3
-  str   r5, [r4]
-  ldr   r5, =0x20020003           @ MPU_RBAR: AP=01 (RW/RW), XN=1
-  str   r5, [r4, #4]
-  ldr   r5, =0x2002FFE1           @ MPU_RLAR: limit=0x2002FFE0, EN=1
+  cpsid i                       @ atomic state+MPU update
+  ldr   r4, =g_core_saved_msp   @ save priv MSP & PC
+  mrs   r5, msp;  str r5, [r4]
+  ldr   r4, =g_core_return_pc
+  adr   r5, 1f;   orr r5, r5, #1; str r5, [r4]
+  ldr   r4, =g_in_sandbox
+  movs  r5, #1;   str r5, [r4]
+  ldr   r4, =0xE000ED94         @ MPU_CTRL/RNR/RBAR/RLAR
+  movs  r5, #3;   str r5, [r4, #4]
+  ldr   r5, =0x20020003         @ R3: Sandbox RW/RW, XN=1
   str   r5, [r4, #8]
-  dsb
-  isb
-  ldr   r4, =_sandbox_stack_top   @ load sandbox PSP
+  ldr   r5, =0x2002FFE1         @ R3 limit=0x2002FFE0, EN
+  str   r5, [r4, #12]
+  movs  r5, #1;   str r5, [r4, #4]
+  movs  r5, #0;   str r5, [r4, #12] @ disable R1 (Core)
+  movs  r5, #2;   str r5, [r4, #4]
+  movs  r5, #0;   str r5, [r4, #12] @ disable R2 (Secret)
+  movs  r5, #1;   str r5, [r4]      @ ENABLE=1,PRIVDEF=0
+  dsb;  isb
+  ldr   r4, =_sandbox_stack_top
   msr   psp, r4
+  ldr   r5, =0x20020000
+  msr   psplim, r5              @ ARMv8-M HW stack limit
   mov   r4, r0; mov r0, r1; mov r1, r2; mov r2, r3
-  movs  r5, #3                    @ SPSEL=1, nPRIV=1 (Unprivileged)
-  msr   control, r5
-  isb
-  blx   r4                        @ execute sandboxed kernel
-  svc   #0                        @ constant-path return gate
+  movs  r3, #0; movs r6, #0; movs r7, #0
+  mov   r8, r3; mov r9, r3; mov r10, r3
+  mov   r11, r3; mov r12, r3    @ O(1) register scrub
+  movs  r5, #3
+  cpsie i                       @ unmask SVC/fault IRQs
+  msr   control, r5; isb        @ SPSEL=1, nPRIV=1
+  movs  r5, #0
+  blx   r4                      @ run sandboxed kernel
+  svc   #0                      @ constant-path exit gate
 1:
-  pop   {r4-r11, pc}              @ resumed in Privileged Thread mode
+  pop   {r4-r11, pc}            @ resume Priv Thread
 \end{lstlisting}
 
-\section{Machine-Checked Formal Verification in Lean~4}
+\section{Machine-Checked Design Verification in Lean~4}
 \label{sec:formal}
-To ensure that Zero-Jitter VEX's soundness, containment, and timing-witness
-claims do not rest on informal prose, we formalize the core operational model in
-Lean~\ZjLeanVersion{}~\cite{demoura2021lean4}
+\textbf{Verification Scope.} We formalize Zero-Jitter VEX's operational model
+in Lean~\ZjLeanVersion{}~\cite{demoura2021lean4}
 (\texttt{formal/ZeroJitterVex/Soundness.lean}) with zero external Mathlib
 dependencies and strict compilation (\texttt{-DwarningAsError=true}). Automated
 CI checks confirm \ZjLeanSorryCount{} \texttt{sorry} placeholders and verify
 via \texttt{\#print axioms} that all \ZjLeanTheoremCount{} theorems depend
-solely on Lean's core logic (\texttt{propext}, \texttt{Quot.sound}).
+solely on Lean's core logic (\texttt{propext}, \texttt{Quot.sound},
+\texttt{Classical.choice} where applicable, zero custom axioms). In contrast to
+full-kernel C/assembly refinement proofs such as Pip-MPU~\cite{dejon2023pipmpu}, our
+mechanization is an \emph{abstract design-level verification}: it mechanically
+proves architectural properties of our call-graph reachability, specialization,
+MPU+\texttt{PushStack} permission model, straight-line gate CFG, and
+\texttt{-icount} timing arithmetic, while trusting the compiler and assembly
+correspondence validated empirically by our live probes and unit tests.
 
-\begin{theorem}[Zero-False-Negative VEX Soundness]
+\begin{theorem}[Zero-FN VEX Soundness \& Specialization Monotonicity]
 \label{thm:vex_zero_fn}
-(\texttt{vex\_not\_affected\_zero\_fn}) Let $G$ be a call graph, $E$ its entry
-predicate, and $\mathrm{ValidTrace}(G, E, \tau)$ an execution trace starting in
-$E$ whose transitions belong to $G$. By induction on trace length
-(\texttt{validTrace\_mem\_reachable}), every symbol $s \in \tau$ satisfies
-$\mathrm{Reachable}(G, E, s)$. Consequently, whenever
-$\neg\mathrm{Reachable}(G, E, s)$ holds (justifying VEX
-\texttt{not\_affected}), $s \notin \tau$ for all valid traces $\tau$.
+(\texttt{validTrace\_mem\_reachable}, \texttt{vex\_not\_affected\_zero\_fn},
+\texttt{specialization\_no\_false\_negatives}) Let $G$ be a call graph, $E$ its
+entry predicate, and $\mathrm{ValidTrace}(G, E, \tau)$ an execution trace
+starting in $E$ whose edges belong to $G$. Induction on trace length proves
+every $s \in \tau$ satisfies $\mathrm{Reachable}(G, E, s)$, so
+$\neg\mathrm{Reachable}(G, E, s)$ guarantees $s \notin \tau$. Moreover, if
+specialized graph $G_{\mathrm{spec}}$ preserves all manifest-active edges
+$A(u,v)$ of $G_{\mathrm{mono}}$, any symbol unreachable in $G_{\mathrm{spec}}$
+cannot appear in any active trace of $G_{\mathrm{mono}}$.
 \end{theorem}
 
-\begin{theorem}[Specialization Monotonicity]
-\label{thm:spec_mono}
-(\texttt{specialization\_no\_false\_negatives}) Let $A(u, v)$ denote the edges
-active under ECU capability manifest $\pi$, and let $G_{\mathrm{spec}}$ preserve
-every active edge of $G_{\mathrm{mono}}$:
-$\forall u, v.\; G_{\mathrm{mono}}.\mathrm{edge}\;u\;v \land A(u,v) \implies
-G_{\mathrm{spec}}.\mathrm{edge}\;u\;v$. Then any symbol unreachable in
-$G_{\mathrm{spec}}$ cannot appear in any active execution trace of
-$G_{\mathrm{mono}}$, guaranteeing that compile-time specialization removes only
-dead-dispatch false positives and introduces zero false negatives.
-\end{theorem}
-
-\begin{theorem}[Hardware MPU Containment \& Secret Integrity]
+\begin{theorem}[Hardware MPU \& \texttt{PushStack} Containment]
 \label{thm:mpu_contain}
-(\texttt{mpu\_blocks\_unpriv\_secret\_data},
-\texttt{mpu\_blocks\_unpriv\_mmio\_data},
-\texttt{mpu\_blocks\_unpriv\_nx\_exec},
-\texttt{mpu\_unpriv\_any\_step\_preserves\_secret}) Modeling the exact five-region
-privilege semantics of Table~\ref{tab:mpu_map} (\texttt{mpuCheck},
-\texttt{mpuStep}), for every machine state $st$ with
-$st.\mathrm{mode} = \mathrm{unprivileged}$:
+(\texttt{mpu\_unpriv\_any\_step\_}\allowbreak\texttt{preserves\_secret},
+\texttt{naive\_pushstack\_}\allowbreak\texttt{vulnerable\_witness},
+\texttt{psplim\_without\_}\allowbreak\texttt{privdefena\_off\_vulnerable\_witness},
+\texttt{hardened\_pushstack\_}\allowbreak\texttt{preserves\_trusted\_state})
+Beyond proving that direct unprivileged accesses to \texttt{coreSecretPriv} or
+\texttt{mmioUartPriv} return \texttt{trapDaccviol} and \texttt{exec} on
+\texttt{sandboxArenaRwXn} returns \texttt{trapIaccviol}, we formalize the
+ARMv7-M/v8-M privileged \texttt{PushStack} transition (\texttt{pushStackStep})
+parameterized by \texttt{PRIVDEFENA}, \texttt{coreWritableInSandbox}, and
+\texttt{psplimOpt}:
 \begin{enumerate}
-  \item Every read/write to \texttt{coreSecretPriv} or \texttt{mmioUartPriv}
-  returns \texttt{trapDaccviol} and preserves $st.\mathrm{coreSecret}$.
-  \item Every instruction fetch (\texttt{exec}) from \texttt{sandboxArenaRwXn}
-  returns \texttt{trapIaccviol} and preserves $st.\mathrm{coreSecret}$.
-  \item Exhaustive case analysis over all regions and access kinds proves
-  $( \mathrm{mpuStep}\;st\;r\;k\;w ).1.\mathrm{coreSecret} = st.\mathrm{coreSecret}$
-  unconditionally.
+  \item \textbf{Necessity of Hardening (Witnesses):} Under a naive
+  \texttt{PRIVDEFENA=true} configuration, \texttt{psp = 0x20008020} corrupts
+  \texttt{coreSecret}; even with \texttt{PSPLIM = 0x20020000} enabled, leaving
+  \texttt{PRIVDEFENA=true} allows \texttt{psp = 0x40000020} to corrupt
+  \texttt{mmioState}.
+  \item \textbf{Sufficiency of Hardened Config:} Under our hardened
+  configuration (\texttt{PRIVDEFENA=false},
+  \texttt{coreWritableInSandbox=false}, \texttt{psplimOpt = some 0x20020000}),
+  for \emph{all} attacker-chosen $\texttt{psp} \in \mathbb{N}$,
+  \texttt{pushStackStep} unconditionally preserves \texttt{coreSecret},
+  \texttt{coreSavedMsp}, \texttt{coreReturnPc}, and \texttt{mmioState},
+  trapping below-arena pivots via \texttt{UsageFault STKOF} and above-arena
+  pivots via \texttt{MemManage MSTKERR}.
 \end{enumerate}
 \end{theorem}
 
-\begin{theorem}[Constant-Path Zero Jitter \& \texttt{-icount} Injectivity]
+\begin{theorem}[Straight-Line Gate Constant Cost \& Zero Jitter]
+\label{thm:gate_cfg}
+(\texttt{fixed\_gate\_constant\_cost}, \texttt{fixed\_gate\_zero\_jitter},
+\texttt{all\_eq\_implies\_zero\_jitter}) Modeling the trampoline as an explicit
+straight-line instruction sequence \texttt{FixedPathGate} (entry + exit without
+data-dependent branches), structural induction proves that any two invocations
+with arbitrary inputs retire identically the same cost, yielding
+$\mathrm{jitter}(xs) = \mathrm{listMax}(xs) - \mathrm{listMin}(xs) = 0$.
+\end{theorem}
+
+\begin{theorem}[QEMU \texttt{-icount shift=6} Differential Timing Bounds]
 \label{thm:jitter_witness}
-(\texttt{all\_eq\_implies\_zero\_jitter}, \texttt{icount\_shift6\_injective})
-For any non-empty cost list $xs$ where $\forall x \in xs,\; x = k$, structural
-induction proves $\mathrm{listMax}(xs) = \mathrm{listMin}(xs) = k$ and hence
-$\mathrm{jitter}(xs) = 0$. Furthermore, under QEMU \texttt{mps2-an385}
-($25\text{\,MHz}$ SysTick, $40\text{\,ns/tick}$) with \texttt{-icount shift=6}
-($2^6 = 64\text{\,ns/insn}$), the mapping $f(n) = \lfloor 64n / 40 \rfloor$ is
-proved strictly monotone ($\forall a < b,\; f(a) < f(b)$) and injective
-($f(a) = f(b) \implies a = b$). Thus observing $0$-tick jitter in Phase~2 is a
-mathematically lossless witness of $0$ retired-instruction variance.
+(\texttt{icount\_shift6\_injective},
+\texttt{icount\_shift6\_delta\_aligned\_injective},
+\texttt{icount\_shift6\_delta\_unaligned\_bound},
+\texttt{icount\_shift6\_unaligned\_collision\_example})
+Under QEMU \texttt{mps2-an385} ($25\text{\,MHz}$ SysTick, $40\text{\,ns/tick}$)
+with \texttt{-icount shift=6} ($64\text{\,ns/insn}$), cumulative ticks follow
+$f(n) = \lfloor 64n / 40 \rfloor = \lfloor 8n / 5 \rfloor$, which is strictly
+monotone and injective. However, benchmark arms measure \emph{differential}
+elapsed ticks $\Delta(n_0, k) = f(n_0 + k) - f(n_0)$ starting from instruction
+phase $n_0 \bmod 5$. We mechanically prove:
+\begin{enumerate}
+  \item \textbf{Phase-Aligned Exact Injectivity:} Whenever $n_0 \equiv n_1 \equiv 0 \pmod{5}$,
+  $\Delta(n_0, k_1) = \Delta(n_1, k_2) \implies k_1 = k_2$.
+  \item \textbf{General Unaligned Bound:} Across arbitrary starting phases
+  $n_0, n_1$, $\Delta(n_0, k_1) = \Delta(n_1, k_2) \implies |k_1 - k_2| \le 1$,
+  which is tight as witnessed by the concrete counterexample
+  $\Delta(3, 2) = 4 = \Delta(0, 3)$.
+\end{enumerate}
+Thus observing $0$-tick jitter across repeated QEMU iterations certifies at
+most $\pm 1$-instruction phase ambiguity in general and exact $0$-instruction
+variance whenever iterations are mod-5 phase-aligned.
 \end{theorem}
 
 \section{Evaluation}
 \label{sec:eval}
-All quantitative tables, inline statistics, and vector PDF figures in this
-section are automatically generated from verified build, QEMU, and physical
-STM32U585 silicon captures (\texttt{paper/generated/paper\_metrics.tex},
-\texttt{paper/figures/fig1--fig4.pdf}). We answer four research questions:
+All quantitative tables, inline statistics, and vector PDF figures are
+programmatically generated from verified 32-bit ARM Cortex-M33 ELF, QEMU, and
+physical STM32U585 silicon captures (\texttt{paper/generated/paper\_metrics.tex},
+\texttt{paper/figures/fig1--fig4.pdf}). We evaluate four research questions:
 \begin{itemize}
-  \item \textbf{RQ1 (Precision \& Soundness):} How many false-positive CVE
-  alerts and binary bytes does Zero-Jitter VEX eliminate across real embedded
-  libraries, and why does naive post-LTO binary SCA fail?
-  \item \textbf{RQ2 (Instruction-Level Determinism):} Does our ARMv7-M MPU
-  trampoline achieve zero retired-instruction jitter in QEMU
-  \texttt{-icount shift=6} while trapping hardware faults?
-  \item \textbf{RQ3 (Physical Silicon Microarchitecture):} On physical Arduino
-  Uno~Q STM32U585 Cortex-M33 silicon, how do 2-way ICACHE warming, cold-flush
-  cache eviction, and uncached 4-WS Flash wait states affect transition cost,
-  real \texttt{DWT->CYCCNT} jitter, and containment?
-  \item \textbf{RQ4 (Scalability vs.\ Software Monitors):} How does $O(1)$
-  hardware MPU enforcement compare against an $O(D)$ software capability monitor
-  as policy table size grows ($D \in \{4, 16, 32, 64\}$)?
+  \item \textbf{RQ1 (Precision, Soundness, \& ARM Footprint):} How many
+  false-positive CVEs and ARM Cortex-M33 Flash/SRAM bytes does Zero-Jitter VEX
+  eliminate across real libraries, and does DWARF
+  \texttt{DW\_TAG\_inlined\_subroutine} recovery close the LTO Inlining Trap?
+  \item \textbf{RQ2 (Instruction-Level Determinism):} Does our hardened ARMv7-M
+  MPU trampoline achieve 0-tick jitter in QEMU \texttt{-icount shift=6} across
+  crypto and parser workloads while trapping all 6 hardware probes?
+  \item \textbf{RQ3 (Physical Silicon Microarchitecture \& Multi-Workload Cost):}
+  On physical Arduino Uno~Q STM32U585 Cortex-M33 silicon, how do 2-way ICACHE
+  warming, cold-flush eviction, and uncached 4-WS Flash wait states affect
+  SHA-256, ASN.1, and DNS isolation cost, jitter, and containment?
+  \item \textbf{RQ4 (Scalability vs.\ $O(D)$ ACL \& $O(1)$ Bitmask Monitors):}
+  How does hardware MPU enforcement compare against both $O(D)$ software ACL
+  table scans ($D \in \{4, 16, 32, 64\}$) and an $O(1)$ software capability
+  bitmask?
 \end{itemize}
 
-\subsection{RQ1: Real Embedded Corpus \& 5-Arm Ablation}
+\subsection{RQ1: 32-Bit ARM Cortex-M33 ELF Corpus \& 6-Arm Ablation}
 \label{sec:corpus}
 \label{sec:eval_corpus}
-\textbf{Corpus Construction.} We vendor two canonical embedded C stacks as
-pinned Git submodules: Mbed~TLS~\texttt{v3.5.2}~\cite{mbedtls352} (compiled into
-\texttt{libmbedcrypto.a}, \texttt{libmbedx509.a}, \texttt{libmbedtls.a}) and
-lwIP~\texttt{STABLE-2\_1\_3\_RELEASE}~\cite{lwip213} (compiled bare-metal with
-\texttt{NO\_SYS=1} into \texttt{liblwip.a}). We implement \ZjCorpusProfiles{}
-authentic automotive/CPS firmware applications (\texttt{p0}--\texttt{p9}) spanning
-CAN-FD SHA-256 framing, PSA ECDSA SecOC, RSA secure boot, AES-128-CBC NVM
-logging, X.509 CSR factory provisioning, static-IP Ethernet, DHCP/DNS fleet
-telemetry, MQTT telematics, OTA TLS~1.2/1.3 client, and a TLS-server/SNMP/mDNS
-diagnostic gateway. We curate \ZjCorpusCves{} real historical NVD CVEs (12 in
-Mbed~TLS~3.5.2, 7 in lwIP~2.1.3), programmatically verifying that every
-vulnerable C function exists in the vendored submodules, and establish
-independent source-level functional call-chain ground truth
-(\ZjCorpusGtAffected{} truly affected pairs, \ZjCorpusGtUnaffected{} unaffected
-pairs out of \ZjCorpusPairs{}) without consulting linker GC output. All 40
-binaries across the four link modes compile cleanly and pass runtime execution
-(\texttt{rc=0}) on \texttt{\ZjCorpusPlatform}.
+\textbf{Corpus \& Ground-Truth Protocol.} We vendor pinned
+Mbed~TLS~\texttt{v3.5.2}~\cite{mbedtls352} and
+lwIP~\texttt{STABLE-2\_1\_3\_RELEASE}~\cite{lwip213} (\texttt{NO\_SYS=1}) and
+implement \ZjCorpusProfiles{} automotive/CPS firmware profiles
+(\texttt{p0}--\texttt{p9}) spanning CAN-FD SHA-256 framing, PSA ECDSA SecOC,
+RSA secure boot, AES-128-CBC NVM logging, X.509 CSR provisioning, static-IP
+Ethernet, DHCP/DNS telemetry, MQTT telematics, OTA TLS~1.2/1.3 client, and a
+TLS-server/SNMP/mDNS diagnostic gateway. We cross-compile all 50 binaries
+(10 profiles $\times$ 5 build modes) to \textbf{32-bit ARM Cortex-M33 Thumb-2
+ELFs} (\texttt{arm-none-eabi-gcc 14.2.1 -mcpu=cortex-m33 -mthumb -mfloat-abi=soft
+-O2 -g --specs=nosys.specs}), measuring exact Flash (\texttt{.text+.data}) and
+SRAM (\texttt{.data+.bss}) via \texttt{arm-none-eabi-size}. All 50 native host
+builds (\texttt{TARGET=host}) also compile and execute cleanly (\texttt{rc=0}).
+
+We audit all \ZjCorpusCves{} CVEs (12 Mbed~TLS~3.5.2, 7 lwIP~2.1.3;
+Table~\ref{tab:cve_catalog}) directly against official NVD/upstream advisories
+and verify every vulnerable function exists in the vendored C source files
+(including \texttt{CVE-2026-91018} in \texttt{lowpan6.c} as an unreachable
+negative control). Ground truth is defined strictly by source-level call-chain
+reachability $\mathrm{Reachable}(G, E, s)$ from \texttt{main()} (Theorem~\ref{thm:vex_zero_fn}),
+completely decoupled from linker GC output: library-internal helpers genuinely
+reached along active call chains (e.g., \texttt{mbedtls\_mpi\_gcd} invoked by
+ECDSA modular arithmetic in \texttt{p1}, and
+\texttt{mbedtls\_ssl\_get\_verify\_result} with
+\texttt{MBEDTLS\_SSL\_VERIFY\_OPTIONAL} in \texttt{p9}) are consistently
+labeled \texttt{affected}, yielding \ZjCorpusGtAffected{} affected and
+\ZjCorpusGtUnaffected{} unaffected profile--CVE pairs (\ZjCorpusPairs{} total).
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig1_corpus_ablation.pdf}
-\caption{Phase~1+3 real embedded corpus evaluation across \ZjCorpusProfiles{}
-automotive/CPS firmware profiles and \ZjCorpusCves{} real NVD CVEs
-(\ZjCorpusPairs{} pairs). (a)~5-arm progressive ablation highlighting the
-\emph{LTO Inlining Symbol-Erasure Trap} (\ZjLtoFn{} false negatives in naive
-\texttt{-flto + nm}) vs.\ Zero-Jitter VEX capability specialization
-(\ZjSpecFp{} residual FPs, \ZjSpecFn{} FNs). (b)~Per-profile binary footprint
-shrinkage from \ZjSotaTotalKb\,KB (\texttt{baseline\_sota}) to
-\ZjSpecTotalKb\,KB (\texttt{treatment\_specialized}, -\ZjSpecTotalSizeRedPct\%).}
+\caption{Phase~1+3 32-bit ARM Cortex-M33 Thumb-2 ELF corpus evaluation across
+\ZjCorpusProfiles{} automotive profiles and \ZjCorpusCves{} NVD-audited CVEs
+(\ZjCorpusPairs{} pairs). (a)~6-arm progressive ablation exposing the
+\emph{LTO Inlining Symbol-Erasure Trap} (\ZjLtoFn{} FNs in naive
+\texttt{-flto + nm}) and its full resolution via Zero-Jitter VEX
+\texttt{Spec+LTO+DWARF} (\ZjSpLtoFp{} residual FPs, \ZjSpLtoFn{} FNs).
+(b)~Per-profile ARM Cortex-M33 ELF Flash footprint shrinking from
+\ZjSotaFlashKb\,KB (\texttt{baseline\_sota}) to \ZjSpLtoFlashKb\,KB
+(\texttt{treatment\_specialized\_lto\_dwarf}, -\ZjSpLtoFlashRedPct\%).}
 \label{fig:ablation}
 \end{figure*}
 
 \begin{table}[t]
 \centering
-\caption{5-Arm Progressive Ablation Across \ZjCorpusProfiles{} Real Firmware
-Profiles and \ZjCorpusCves{} NVD CVEs (\ZjCorpusPairs{} Pairs;
-\ZjCorpusGtAffected{} Affected, \ZjCorpusGtUnaffected{} Unaffected).}
+\caption{6-Arm Progressive Ablation on 32-Bit ARM Cortex-M33 ELF Binaries
+(\ZjCorpusProfiles{} Profiles $\times$ \ZjCorpusCves{} NVD CVEs =
+\ZjCorpusPairs{} Pairs; \ZjCorpusGtAffected{} Affected, \ZjCorpusGtUnaffected{}
+Unaffected).}
 \label{tab:ablation}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lrrrrr@{}}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-\textbf{Method / Ablation Arm} & \textbf{Flagged} & \textbf{FP} & \textbf{FP Elim.} & \textbf{FN} & \textbf{Size (KB)} \\
+\textbf{Method / Ablation Arm} & \textbf{Flag.} & \textbf{FP} & \textbf{FP Elim.} & \textbf{FN} & \textbf{Flash} & \textbf{SRAM} \\
 \midrule
-1. Package SBOM (\texttt{baseline\_sbom}) & \ZjSbomFlagged & \ZjSbomFp & \ZjSbomFpElimPct\% & \ZjSbomFn & --- \\
-2. Static \texttt{.a} + \texttt{nm} (\texttt{baseline\_sota}) & \ZjSotaFlagged & \ZjSotaFp & \ZjSotaFpElimPct\% & \ZjSotaFn & \ZjSotaTotalKb \\
-3. Section-GC (\texttt{treatment\_gc}) & \ZjGcFlagged & \ZjGcFp & \ZjGcFpElimPct\% & \ZjGcFn & \ZjGcTotalKb \\
-4. Monolithic \texttt{-flto} + \texttt{nm} (Unsound) & \ZjLtoFlagged & \ZjLtoFp & \ZjLtoFpElimPct\% & \textbf{\ZjLtoFn} & \ZjLtoTotalKb \\
-\textbf{5. Zero-Jitter VEX Spec + GC} & \textbf{\ZjSpecFlagged} & \textbf{\ZjSpecFp} & \textbf{\ZjSpecFpElimPct\%} & \textbf{\ZjSpecFn} & \textbf{\ZjSpecTotalKb} \\
+1. Package SBOM (\texttt{baseline\_sbom}) & \ZjSbomFlagged & \ZjSbomFp & \ZjSbomFpElimPct\% & \ZjSbomFn & --- & --- \\
+2. Static \texttt{.a}+\texttt{nm} (\texttt{baseline\_sota}) & \ZjSotaFlagged & \ZjSotaFp & \ZjSotaFpElimPct\% & \ZjSotaFn & \ZjSotaFlashKb\,K & \ZjSotaSramKb\,K \\
+3. Section-GC (\texttt{treatment\_gc}) & \ZjGcFlagged & \ZjGcFp & \ZjGcFpElimPct\% & \ZjGcFn & \ZjGcFlashKb\,K & --- \\
+4. Monolithic \texttt{-flto}+\texttt{nm} (Unsound) & \ZjLtoFlagged & \ZjLtoFp & \ZjLtoFpElimPct\% & \textbf{\ZjLtoFn} & \ZjLtoFlashKb\,K & --- \\
+5. Cap-Spec + GC (\texttt{specialized}) & \ZjSpecFlagged & \ZjSpecFp & \ZjSpecFpElimPct\% & \ZjSpecFn & \ZjSpecFlashKb\,K & --- \\
+\textbf{6. ZJ-VEX Spec+LTO+DWARF} & \textbf{\ZjSpLtoFlagged} & \textbf{\ZjSpLtoFp} & \textbf{\ZjSpLtoFpElimPct\%} & \textbf{\ZjSpLtoFn} & \textbf{\ZjSpLtoFlashKb\,K} & \textbf{\ZjSpLtoSramKb\,K} \\
 \bottomrule
 \end{tabular}%
 }
@@ -552,24 +678,25 @@ Profiles and \ZjCorpusCves{} NVD CVEs (\ZjCorpusPairs{} Pairs;
 
 \begin{table}[t]
 \centering
-\caption{Per-Profile Alert Counts, LTO Inlining False Negatives, and Executable
-Sizes (\texttt{baseline\_sota} vs.\ Zero-Jitter VEX \texttt{specialized}).}
+\caption{Per-Profile Alert Counts, LTO Inlining FNs, and ARM Cortex-M33 ELF
+Flash Footprint (\texttt{baseline\_sota} vs.\ Zero-Jitter VEX
+\texttt{Spec+LTO+DWARF}).}
 \label{tab:profiles}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
-\textbf{Profile} & \textbf{GT} & \textbf{SOTA} & \textbf{GC} & \textbf{LTO FN} & \textbf{Spec} & \textbf{Base} & \textbf{Spec} & \textbf{Red.} \\
+\textbf{Profile} & \textbf{GT} & \textbf{SOTA} & \textbf{GC} & \textbf{LTO FN} & \textbf{ZJ-VEX} & \textbf{Base} & \textbf{ZJ-VEX} & \textbf{Red.} \\
 \midrule
-\texttt{p0\_ecu\_can\_only}       & \ZjPZeroGt  & \ZjPZeroSota  & \ZjPZeroGc  & \ZjPZeroLtoFn  & \ZjPZeroSpec  & \ZjPZeroBaseKb & \ZjPZeroSpecKb & \ZjPZeroSizeRedPct\% \\
-\texttt{p1\_ecu\_can\_secoc}      & \ZjPOneGt   & \ZjPOneSota   & \ZjPOneGc   & \ZjPOneLtoFn   & \ZjPOneSpec   & \ZjPOneBaseKb  & \ZjPOneSpecKb  & \ZjPOneSizeRedPct\% \\
-\texttt{p2\_ecu\_boot\_rsa}       & \ZjPTwoGt   & \ZjPTwoSota   & \ZjPTwoGc   & \ZjPTwoLtoFn   & \ZjPTwoSpec   & \ZjPTwoBaseKb  & \ZjPTwoSpecKb  & \ZjPTwoSizeRedPct\% \\
-\texttt{p3\_ecu\_cipher\_nvm}     & \ZjPThreeGt & \ZjPThreeSota & \ZjPThreeGc & \ZjPThreeLtoFn & \ZjPThreeSpec & \ZjPThreeBaseKb& \ZjPThreeSpecKb& \ZjPThreeSizeRedPct\% \\
-\texttt{p4\_ecu\_x509\_csr}       & \ZjPFourGt  & \ZjPFourSota  & \ZjPFourGc  & \ZjPFourLtoFn  & \ZjPFourSpec  & \ZjPFourBaseKb & \ZjPFourSpecKb & \ZjPFourSizeRedPct\% \\
-\texttt{p5\_zonal\_eth\_static}   & \ZjPFiveGt  & \ZjPFiveSota  & \ZjPFiveGc  & \ZjPFiveLtoFn  & \ZjPFiveSpec  & \ZjPFiveBaseKb & \ZjPFiveSpecKb & \ZjPFiveSizeRedPct\% \\
-\texttt{p6\_zonal\_dhcp\_dns}     & \ZjPSixGt   & \ZjPSixSota   & \ZjPSixGc   & \ZjPSixLtoFn   & \ZjPSixSpec   & \ZjPSixBaseKb  & \ZjPSixSpecKb  & \ZjPSixSizeRedPct\% \\
-\texttt{p7\_telematics\_mqtt}     & \ZjPSevenGt & \ZjPSevenSota & \ZjPSevenGc & \ZjPSevenLtoFn & \ZjPSevenSpec & \ZjPSevenBaseKb& \ZjPSevenSpecKb& \ZjPSevenSizeRedPct\% \\
-\texttt{p8\_ota\_tls\_client}     & \ZjPEightGt & \ZjPEightSota & \ZjPEightGc & \ZjPEightLtoFn & \ZjPEightSpec & \ZjPEightBaseKb& \ZjPEightSpecKb& \ZjPEightSizeRedPct\% \\
-\texttt{p9\_diag\_gateway}        & \ZjPNineGt  & \ZjPNineSota  & \ZjPNineGc  & \ZjPNineLtoFn  & \ZjPNineSpec  & \ZjPNineBaseKb & \ZjPNineSpecKb & \ZjPNineSizeRedPct\% \\
+\texttt{p0\_ecu\_can\_only}       & \ZjPZeroGt  & \ZjPZeroSota  & \ZjPZeroGc  & \ZjPZeroLtoFn  & \ZjPZeroSpLto  & \ZjPZeroBaseFlKb & \ZjPZeroSpLtoFlKb & \ZjPZeroFlRedPct\% \\
+\texttt{p1\_ecu\_can\_secoc}      & \ZjPOneGt   & \ZjPOneSota   & \ZjPOneGc   & \ZjPOneLtoFn   & \ZjPOneSpLto   & \ZjPOneBaseFlKb  & \ZjPOneSpLtoFlKb  & \ZjPOneFlRedPct\% \\
+\texttt{p2\_ecu\_boot\_rsa\_verify} & \ZjPTwoGt & \ZjPTwoSota   & \ZjPTwoGc   & \ZjPTwoLtoFn   & \ZjPTwoSpLto   & \ZjPTwoBaseFlKb  & \ZjPTwoSpLtoFlKb  & \ZjPTwoFlRedPct\% \\
+\texttt{p3\_ecu\_cipher\_storage} & \ZjPThreeGt & \ZjPThreeSota & \ZjPThreeGc & \ZjPThreeLtoFn & \ZjPThreeSpLto & \ZjPThreeBaseFlKb& \ZjPThreeSpLtoFlKb& \ZjPThreeFlRedPct\% \\
+\texttt{p4\_ecu\_x509\_csr\_prov} & \ZjPFourGt  & \ZjPFourSota  & \ZjPFourGc  & \ZjPFourLtoFn  & \ZjPFourSpLto  & \ZjPFourBaseFlKb & \ZjPFourSpLtoFlKb & \ZjPFourFlRedPct\% \\
+\texttt{p5\_zonal\_eth\_static}   & \ZjPFiveGt  & \ZjPFiveSota  & \ZjPFiveGc  & \ZjPFiveLtoFn  & \ZjPFiveSpLto  & \ZjPFiveBaseFlKb & \ZjPFiveSpLtoFlKb & \ZjPFiveFlRedPct\% \\
+\texttt{p6\_zonal\_dhcp\_dns}     & \ZjPSixGt   & \ZjPSixSota   & \ZjPSixGc   & \ZjPSixLtoFn   & \ZjPSixSpLto   & \ZjPSixBaseFlKb  & \ZjPSixSpLtoFlKb  & \ZjPSixFlRedPct\% \\
+\texttt{p7\_telematics\_mqtt}     & \ZjPSevenGt & \ZjPSevenSota & \ZjPSevenGc & \ZjPSevenLtoFn & \ZjPSevenSpLto & \ZjPSevenBaseFlKb& \ZjPSevenSpLtoFlKb& \ZjPSevenFlRedPct\% \\
+\texttt{p8\_ota\_tls\_client}     & \ZjPEightGt & \ZjPEightSota & \ZjPEightGc & \ZjPEightLtoFn & \ZjPEightSpLto & \ZjPEightBaseFlKb& \ZjPEightSpLtoFlKb& \ZjPEightFlRedPct\% \\
+\texttt{p9\_diag\_gateway\_full}  & \ZjPNineGt  & \ZjPNineSota  & \ZjPNineGc  & \ZjPNineLtoFn  & \ZjPNineSpLto  & \ZjPNineBaseFlKb & \ZjPNineSpLtoFlKb & \ZjPNineFlRedPct\% \\
 \bottomrule
 \end{tabular}%
 }
@@ -578,147 +705,161 @@ Sizes (\texttt{baseline\_sota} vs.\ Zero-Jitter VEX \texttt{specialized}).}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_cve_matrix.pdf}
-\caption{Complete $10 \times 19$ CVE classification matrix across all
-\ZjCorpusPairs{} (profile, CVE) pairs. Light gray cells are pruned by standard
-\texttt{.a} linking (139); sky-blue cells are reclaimed by function-section GC
-(+12); green cells are reclaimed by Zero-Jitter VEX capability specialization
-(+7); orange cells are the \ZjSpecFp{} remaining library-internal conservative
-FPs; navy cells are true positives retained by all sound methods (16); and red
-cells are the \ZjLtoFn{} true positives silently missed by naive
-\texttt{-flto + nm} scanning.}
+\caption{Complete $10 \times 19$ ARM Cortex-M33 CVE classification matrix
+across all \ZjCorpusPairs{} (profile, CVE) pairs. Light gray cells are pruned
+by standard \texttt{.a} linking (\ZjMatrixPrunedSota{}); sky-blue cells are
+reclaimed by function-section GC (+\ZjMatrixPrunedGc{}); green cells are
+reclaimed by Zero-Jitter VEX capability specialization (+\ZjMatrixPrunedSpec{});
+orange cells are the \ZjSpLtoFp{} remaining conservative FPs
+(\texttt{CVE-2024-49195} on \texttt{p8}/\texttt{p9}); navy cells are true
+positives retained by all arms (\ZjMatrixTpRetained{}); and red cells are the
+\ZjLtoFn{} true positives silently missed by naive \texttt{-flto + nm} yet
+100\% recovered by our DWARF \texttt{DW\_TAG\_inlined\_subroutine} pass.}
 \label{fig:cve_matrix}
 \end{figure*}
 
-\textbf{Progressive Sound Pruning Results.} As shown in
-Table~\ref{tab:ablation}, Table~\ref{tab:profiles}, and
-Figure~\ref{fig:ablation}, package-level SBOM matching flags all
-\ZjSbomFlagged{}/\ZjCorpusPairs{} pairs (\ZjSbomFp{} FPs). Standard static
-archive linking (\texttt{baseline\_sota}) drops FPs to \ZjSotaFp{}
-(\ZjSotaFpElimPct\% elimination), while adding function-section GC
-(\texttt{treatment\_gc}) removes \ZjGcNewlyPruned{} additional intra-object
-vulnerabilities (\ZjGcResidFpRedPct\% fewer residual FPs,
-\ZjGcTotalSizeRedPct\% total size reduction). Adding Zero-Jitter VEX capability
-specialization eliminates 7 more monolithic-dispatch FPs---removing TLS~1.2/1.3
-server handlers in \texttt{p8}, DHCP cyclic timer hooks in \texttt{p5},
-\texttt{p7}, and \texttt{p9}, and unused RSA/cipher paths in \texttt{p1}---achieving
-\textbf{\ZjSpecFpElimPct\% FP elimination} (\ZjSpecResidFpRedPct\% fewer
-residual FPs than SOTA static linking) and \textbf{\ZjSpecTotalSizeRedPct\%
-total binary size shrinkage} (up to \ZjPFourSizeRedPct\% on
-\texttt{p4\_ecu\_x509\_csr\_prov}) with \textbf{\ZjSpecFn{} false negatives}.
-The \ZjSpecFp{} remaining FPs (orange cells in Figure~\ref{fig:cve_matrix}) stem
-from genuine internal library couplings: \texttt{mbedtls\_mpi\_gcd} is invoked
-by ECDSA modular arithmetic in \texttt{p1}, and Mbed~TLS's \texttt{config\_psa.h}
-automatically enables \texttt{mbedtls\_pk\_write\_key\_der} whenever PSA RSA
-support is active in \texttt{p8} and \texttt{p9}.
+\textbf{Progressive Sound Pruning \& ARM Flash/SRAM Savings.}
+As shown in Table~\ref{tab:ablation}, Table~\ref{tab:profiles}, and
+Figure~\ref{fig:ablation}, package SBOMs flag all \ZjSbomFlagged{}/\ZjCorpusPairs{}
+pairs (\ZjSbomFp{} FPs). Standard \texttt{.a} linking (\texttt{baseline\_sota})
+drops FPs to \ZjSotaFp{} (\ZjSotaFpElimPct\% elimination; \ZjSotaFlashKb\,KB
+Flash, \ZjSotaSramKb\,KB SRAM), and function-section GC (\texttt{treatment\_gc})
+removes \ZjGcNewlyPruned{} intra-object FPs (\ZjGcResidFpRedPct\% fewer
+residual FPs, -\ZjGcFlashRedPct\% Flash). Adding Zero-Jitter VEX capability
+specialization eliminates \ZjMatrixPrunedSpec{} additional monolithic-dispatch
+FPs (TLS~1.2/1.3 server steps in \texttt{p8} and unused RSA/cipher dispatch in
+\texttt{p1}), achieving \textbf{\ZjSpLtoFpElimPct\% FP elimination}
+(\ZjSpLtoFp{} residual FPs, \textbf{\ZjSpLtoResidFpRedPct\%} fewer residual FPs
+than SOTA \texttt{.a} linking). Combining specialization with \texttt{-flto}
+and our DWARF reachability pass (\texttt{Arm~6}) shrinks aggregate ARM
+Cortex-M33 Flash by \textbf{\ZjSpLtoFlashRedPct\%} (\ZjSotaFlashKb\,KB $\to$
+\ZjSpLtoFlashKb\,KB; up to \ZjPFourFlRedPct\% on \texttt{p4\_ecu\_x509\_csr\_prov})
+and SRAM by \textbf{\ZjSpLtoSramRedPct\%} (\ZjSotaSramKb\,KB $\to$
+\ZjSpLtoSramKb\,KB) with \textbf{\ZjSpLtoFn{} false negatives}. The only
+\ZjSpLtoFp{} residual FPs (orange cells in Figure~\ref{fig:cve_matrix}) occur
+on \texttt{CVE-2024-49195} in \texttt{p8} and \texttt{p9}, where Mbed~TLS's
+\texttt{config\_psa.h} retains \texttt{mbedtls\_pk\_write\_key\_der} whenever
+PSA RSA/PK key support is active---an intra-library coupling conservatively
+preserved to guarantee zero FNs.
 
-\textbf{Case Study: The LTO Inlining Symbol-Erasure Trap.} Arm~4 in
-Table~\ref{tab:ablation} and the red cells in Figure~\ref{fig:cve_matrix}
-expose a severe soundness flaw in post-link binary SCA. Compiling the exact same
-profiles with \texttt{-flto} shrinks total binary size to \ZjLtoTotalKb\,KB,
-yet scanning the resulting binaries with \texttt{nm} misses
-\textbf{\ZjLtoFn{}/\ZjCorpusGtAffected{} (\ZjLtoFnPct\%)} of truly vulnerable
-deployments across \texttt{p1} (1~FN), \texttt{p3} (1~FN), \texttt{p4} (2~FNs),
-\texttt{p7} (1~FN), \texttt{p8} (4~FNs), and \texttt{p9} (4~FNs). Root-cause
-disassembly confirms that cross-module LTO inlines vulnerable functions such as
-\texttt{psa\_import\_key}, \texttt{mbedtls\_cipher\_finish},
-\texttt{mbedtls\_x509\_string\_to\_names}, \texttt{mbedtls\_ssl\_set\_hostname},
-and \texttt{dns\_gethostbyname} directly into \texttt{main()} and strips their
-standalone symbols, leaving the vulnerable code path fully executable while
-rendering it invisible to symbol-table SCA. Emitting VEX reachability
-attestations compiler-in-the-loop \emph{prior} to cross-module LTO symbol
-erasure eliminates this entire class of false negatives.
+\textbf{Closing the LTO Inlining Trap via DWARF.}
+Arm~4 in Table~\ref{tab:ablation} and the red cells in
+Figure~\ref{fig:cve_matrix} demonstrate that enabling \texttt{-flto} under
+\texttt{arm-none-eabi-gcc 14.2.1} causes naive post-link \texttt{nm} scanning
+to miss \textbf{\ZjLtoFn{}/\ZjCorpusGtAffected{} (\ZjLtoFnPct\%)} of truly
+vulnerable deployments across \texttt{p1} (1~FN), \texttt{p3} (1~FN),
+\texttt{p4} (2~FNs), \texttt{p8} (4~FNs), and \texttt{p9} (3~FNs), erasing
+symbols such as \texttt{psa\_import\_key}, \texttt{mbedtls\_cipher\_finish},
+\texttt{mbedtls\_x509\_string\_to\_names}, \texttt{mbedtls\_asn1\_store\_named\_data},
+\texttt{mbedtls\_ssl\_session\_reset}, and \texttt{mbedtls\_ssl\_set\_hostname}.
+Arm~6 resolves this trap completely: scanning DWARF
+\texttt{DW\_TAG\_inlined\_subroutine} DIEs recovers \ZjDwarfRecoveredCount{}
+inlined symbol instances across the 10 ARM Cortex-M33 ELFs, reducing FNs from
+\ZjLtoFn{} back to \textbf{\ZjSpLtoFn{}} while capturing the full
+\ZjSpLtoFlashRedPct\% LTO Flash reduction.
 
 \subsection{RQ2: Deterministic QEMU Cortex-M3 (\texttt{L2-QEMU-ICOUNT})}
 \label{sec:eval_qemu}
-To evaluate retired-instruction determinism independently of host OS noise, we
-cross-compile our ARMv7-M bare-metal benchmark linking real Mbed~TLS~v3.5.2
-\texttt{sha256.c} (\ZjQemuElfBytes{}\,B ELF) and execute it on QEMU
-\texttt{\ZjQemuBoard} (\ZjQemuMpuRegions{} MPU regions) under
-\texttt{-icount shift=6,align=off,sleep=off} ($N=\ZjQemuSamples$ timed
-iterations following 20 warmup iterations per arm). By
-Theorem~\ref{thm:jitter_witness}, the $1.6$~ticks/instruction ratio makes
-0-tick jitter an exact witness of zero retired-instruction variance.
+To isolate instruction-retirement determinism from hardware cache effects, we
+cross-compile our hardened ARMv7-M benchmark (\ZjQemuElfBytes{}\,B ELF) linking
+real Mbed~TLS~v3.5.2 \texttt{sha256.c} (64\,B payload), real Mbed~TLS~v3.5.2
+\texttt{asn1parse.c} (64\,B DER X.509 certificate fragment), and a bare-metal
+DNS wire-format parser (64\,B query frame + 16\,B structured result marshaled
+across the sandbox arena). For software comparison, we include both an $O(D)$
+software ACL table monitor ($D \in \{4,16,32,64\}$ queried via deterministic
+LCG access pattern $\mathrm{idx}_{t+1} = (17\,\mathrm{idx}_t + 5) \bmod D$)
+and a constant-time $O(1)$ software capability bitmask check
+(\texttt{baseline\_sw\_o1\_bitmask}, which performs an $O(1)$ bitwise permission
+check without hardware memory isolation). All arms execute on QEMU
+\texttt{\ZjQemuBoard} (\texttt{-icount shift=6,align=off,sleep=off},
+$N=\ZjQemuSamples$ timed iterations + 20 warmup).
 
 \begin{table}[t]
 \centering
 \caption{Phase~2 QEMU Cortex-M3 (\texttt{\ZjQemuProvenance}) vs.\ Phase~4
-Physical STM32U585 Cortex-M33 Silicon (\texttt{\ZjSilProvenance}, Warm 2-Way
-ICACHE, \ZjSilFlashWs{} Flash WS; $N=\ZjQemuSamples$/arm).}
+Physical STM32U585 Cortex-M33 (\texttt{\ZjSilProvenance}, Warm 2-Way ICACHE,
+\ZjSilFlashWs{} Flash WS, \ZjSilSysclkMhz\,MHz MSI; 64\,B payloads, $N=200$/arm;
+\textbf{Ovhd.} computed from Mean vs.\ respective Direct baseline).}
 \label{tab:qemu_vs_silicon}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
  & \multicolumn{3}{c}{\textbf{L2 QEMU Cortex-M3 (\texttt{-icount 6})}} & \multicolumn{3}{c}{\textbf{L3 STM32U585 M33 (Warm ICACHE)}} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-\textbf{Execution Arm} & \textbf{P50 (t)} & \textbf{Jit ($\sim$ins)} & \textbf{Ovhd.} & \textbf{P50 (cyc)} & \textbf{Jit (cyc)} & \textbf{Ovhd.} \\
+\textbf{Workload / Execution Arm} & \textbf{P50 (t)} & \textbf{Jit ($\sim$ins)} & \textbf{Ovhd.} & \textbf{P50 (cyc)} & \textbf{Jit (cyc)} & \textbf{Ovhd.} \\
 \midrule
-\texttt{baseline\_direct}        & \ZjQemuDirectTicks & 0.0 & +0.00\% & \ZjSilWarmDirectP & \ZjSilWarmDirectJit & +0.00\% \\
-\texttt{sw\_policy} ($D{=}4$)    & --- & \ZjQemuSwFourJitterInsns & +\ZjQemuSwFourOvhdPct\% & --- & \ZjSilWarmSwFourJit & +\ZjSilWarmSwFourOvhd\% \\
-\texttt{sw\_policy} ($D{=}16$)   & --- & \ZjQemuSwSixteenJitterInsns & +\ZjQemuSwSixteenOvhdPct\% & --- & \ZjSilWarmSwSixteenJit & +\ZjSilWarmSwSixteenOvhd\% \\
-\texttt{sw\_policy} ($D{=}32$)   & --- & \ZjQemuSwThirtyTwoJitterInsns & +\ZjQemuSwThirtyTwoOvhdPct\% & \ZjSilWarmSwThirtyTwoP & \ZjSilWarmSwThirtyTwoJit & +\ZjSilWarmSwThirtyTwoOvhd\% \\
-\texttt{sw\_policy} ($D{=}64$)   & --- & \ZjQemuSwSixtyFourJitterInsns & +\ZjQemuSwSixtyFourOvhdPct\% & --- & \ZjSilWarmSwSixtyFourJit & +\ZjSilWarmSwSixtyFourOvhd\% \\
-\texttt{mpu\_gate\_only}         & \ZjQemuGateTicks & \textbf{0.0} & \ZjQemuGateInsns\,ins & \ZjSilWarmGateP & \textbf{\ZjSilWarmGateJit} & \ZjSilWarmGateP\,cyc \\
-\textbf{\texttt{mpu\_sha256}}    & \textbf{\ZjQemuMpuShaTicks} & \textbf{0.0} & \textbf{+\ZjQemuMpuShaOverheadPct\%} & \textbf{\ZjSilWarmMpuP} & \textbf{\ZjSilWarmMpuJit} & \textbf{+\ZjSilWarmMpuOvhd\%} \\
+\texttt{direct\_sha256} (64\,B)    & \ZjQemuDirectTicks & 0.0 & +0.00\% & \ZjSilWarmDirectP & \ZjSilWarmDirectJit & +0.00\% \\
+\texttt{sw\_o1\_bitmask} (no HW)   & \ZjQemuSwBitmaskTicks & \ZjQemuSwBitmaskJitterInsns & +\ZjQemuSwBitmaskOvhdPct\% & \ZjSilWarmBitmaskP & \ZjSilWarmBitmaskJit & +\ZjSilWarmBitmaskOvhd\% \\
+\texttt{sw\_policy} ($D{=}4$)      & \ZjQemuSwFourTicks & \ZjQemuSwFourJitterInsns & +\ZjQemuSwFourOvhdPct\% & \ZjSilWarmSwFourP & \ZjSilWarmSwFourJit & +\ZjSilWarmSwFourOvhd\% \\
+\texttt{sw\_policy} ($D{=}16$)     & \ZjQemuSwSixteenTicks & \ZjQemuSwSixteenJitterInsns & +\ZjQemuSwSixteenOvhdPct\% & \ZjSilWarmSwSixteenP & \ZjSilWarmSwSixteenJit & +\ZjSilWarmSwSixteenOvhd\% \\
+\texttt{sw\_policy} ($D{=}32$)     & \ZjQemuSwThirtyTwoTicks & \ZjQemuSwThirtyTwoJitterInsns & +\ZjQemuSwThirtyTwoOvhdPct\% & \ZjSilWarmSwThirtyTwoP & \ZjSilWarmSwThirtyTwoJit & +\ZjSilWarmSwThirtyTwoOvhd\% \\
+\texttt{sw\_policy} ($D{=}64$)     & \ZjQemuSwSixtyFourTicks & \ZjQemuSwSixtyFourJitterInsns & +\ZjQemuSwSixtyFourOvhdPct\% & \ZjSilWarmSwSixtyFourP & \ZjSilWarmSwSixtyFourJit & +\ZjSilWarmSwSixtyFourOvhd\% \\
+\texttt{mpu\_gate\_only}           & \ZjQemuGateTicks & \textbf{0.0} & \ZjQemuGateInsns\,ins & \ZjSilWarmGateP & \textbf{\ZjSilWarmGateJit} & \ZjSilWarmGateP\,cyc \\
+\textbf{\texttt{mpu\_sha256}}      & \textbf{\ZjQemuMpuShaTicks} & \textbf{0.0} & \textbf{+\ZjQemuMpuShaOverheadPct\%} & \textbf{\ZjSilWarmMpuP} & \textbf{\ZjSilWarmMpuJit} & \textbf{+\ZjSilWarmMpuOvhd\%} \\
+\midrule
+\texttt{direct\_asn1} (64\,B DER)  & \ZjQemuDirectAsnTicks & 0.0 & +0.00\% & \ZjSilWarmDirectAsnP & \ZjSilWarmDirectAsnJit & +0.00\% \\
+\texttt{mpu\_asn1} (+marshal)      & \ZjQemuMpuAsnTicks & \textbf{0.0} & +\ZjQemuMpuAsnOvhdPct\% & \ZjSilWarmMpuAsnP & \ZjSilWarmMpuAsnJit & +\ZjSilWarmMpuAsnOvhd\% \\
+\texttt{direct\_dns} (64\,B wire)  & \ZjQemuDirectDnsTicks & 0.0 & +0.00\% & \ZjSilWarmDirectDnsP & \ZjSilWarmDirectDnsJit & +0.00\% \\
+\texttt{mpu\_dns} (+marshal)       & \ZjQemuMpuDnsTicks & \textbf{0.0} & +\ZjQemuMpuDnsOvhdPct\% & \ZjSilWarmMpuDnsP & \ZjSilWarmMpuDnsJit & +\ZjSilWarmMpuDnsOvhd\% \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Table~\ref{tab:qemu_vs_silicon} (left columns) and Figure~\ref{fig:jitter}
-demonstrate that our ARMv7-M MPU trampoline executes the complete round-trip
-gate in exactly \ZjQemuGateTicks{} ticks ($\sim$\ZjQemuGateInsns{} Thumb-2
-instructions) with \textbf{\ZjQemuGateJitter{} ticks of jitter}. Executing real
-Mbed~TLS~v3.5.2 SHA-256 inside the unprivileged MPU domain incurs only
-\textbf{+\ZjQemuMpuShaOverheadPct\%} overhead over direct execution, achieves
-\textbf{\ZjQemuJitterElimPct\% jitter elimination} vs.\ the 32-entry software
-ACL monitor (\ZjQemuSwThirtyTwoJitterInsns{} instructions of jitter), and is
-bit-for-bit deterministic across repeated QEMU invocations across all
-\ZjQemuSvcCount{} live \texttt{SVC \#0} returns.
+Table~\ref{tab:qemu_vs_silicon} (left) and Figure~\ref{fig:jitter} show that
+the hardened ARMv7-M trampoline executes in exactly \ZjQemuGateTicks{} ticks
+($\sim$\ZjQemuGateInsns{} Thumb-2 instructions) with \textbf{0 ticks of jitter},
+adding +\ZjQemuMpuShaOverheadPct\% to SHA-256 while eliminating
+\textbf{\ZjQemuJitterElimPct\%} of jitter vs.\ $D=32$ software ACL
+(\ZjQemuSwThirtyTwoJitterInsns{} insns jitter) across all \ZjQemuSvcCount{}
+live \texttt{SVC \#0} returns. Short-lived ASN.1 and DNS parsers also exhibit
+0-tick jitter, with higher relative overhead (+\ZjQemuMpuAsnOvhdPct\% and
++\ZjQemuMpuDnsOvhdPct\%) reflecting the fixed gate plus 80\,B arena-copy
+marshaling cost over $\sim$1.1k-instruction parsers.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_jitter_scaling.pdf}
-\caption{Side-by-side scaling comparison of \texttt{\ZjQemuProvenance} (QEMU
-Cortex-M3) and \texttt{\ZjSilProvenance} (physical Arduino Uno~Q STM32U585
-Cortex-M33 silicon, warm 2-way ICACHE, 4 Flash WS). (a)~Software ACL monitor
-jitter grows linearly $O(D)$ with policy table size $D \in \{4,16,32,64\}$,
-whereas hardware MPU enforcement remains flat $O(1)$ at the silicon noise floor.
-(b)~Mean isolation overhead vs.\ unsandboxed Mbed~TLS~v3.5.2 SHA-256: hardware
-MPU outperforms the software monitor for all $D \ge 16$ on both QEMU and
-physical silicon.}
+\caption{Cross-provenance scaling and multi-workload comparison on
+\texttt{\ZjQemuProvenance} (QEMU Cortex-M3) and \texttt{\ZjSilProvenance}
+(physical Arduino Uno~Q STM32U585, Warm 2-way ICACHE, 4 Flash WS). (a)~Software
+ACL jitter grows linearly $O(D)$ for $D \in \{4,16,32,64\}$, whereas both $O(1)$
+software bitmask (no hardware memory isolation) and Zero-Jitter VEX hardware
+MPU remain flat at the noise floor. (b)~Mean isolation overhead across crypto
+(64\,B SHA-256: +\ZjSilWarmMpuOvhd\%) vs.\ short-lived Stage-1 parsers with
+arena marshaling (64\,B Mbed~TLS ASN.1: +\ZjSilWarmMpuAsnOvhd\%; 64\,B DNS
+wire: +\ZjSilWarmMpuDnsOvhd\%).}
 \label{fig:jitter}
 \end{figure*}
 
 \subsection{RQ3 \& RQ4: Physical Arduino Uno~Q Silicon (\texttt{L3-STM32U585-M33-PMU})}
 \label{sec:eval_silicon}
-\textbf{Hardware-in-the-Loop Methodology.} To transcend instruction-count
-emulation and capture authentic microarchitectural cache, prefetch, and
-wait-state variance, we deploy our ARMv8-M Cortex-M33 firmware onto a physical
-\textbf{Arduino Uno~Q} (\texttt{STM32U585}, ARM Cortex-M33~\texttt{r0p4},
-\texttt{CPUID=\ZjSilCpuid}, \ZjSilMpuRegions{} PMSAv8 MPU regions,
-\texttt{TZEN=0}) connected to our Linux HIL host. To preserve the board's stock
-Zephyr Bank~1 firmware untouched, our harness flashes the bare-metal ELF via
-OpenOCD SWD into blank Bank~2 Flash (\texttt{0x081E0000}), configures
-\texttt{FLASH\_ACR} to \ZjSilFlashWs{} Flash wait states with prefetch enabled
-(\texttt{0x00000104}, matching STM32U585's 160\,MHz operating point), executes
-all 3 microarchitectural cache regimes $\times$ 7 arms ($N=200$ timed iterations
-+ 20 warmup each, \ZjSilSvcCount{} live \texttt{SVC \#0} transitions) while
-recording exact 1:1 CPU cycle deltas via hardware \texttt{DWT->CYCCNT} and
-hardware instruction-cache counters (\texttt{ICACHE->HMONR},
-\texttt{ICACHE->MMONR}), writes a binary telemetry mailbox at
-\texttt{0x20040000}, and harvests it over SWD before resetting cleanly back to
-Bank~1.
+\textbf{Hardware-in-the-Loop Methodology.} We deploy our hardened ARMv8-M
+Cortex-M33 firmware onto a physical \textbf{Arduino Uno~Q}
+(\texttt{STM32U585}, ARM Cortex-M33~\texttt{r0p4}, \texttt{CPUID=\ZjSilCpuid},
+\ZjSilMpuRegions{} PMSAv8 MPU regions, \texttt{TZEN=0}). Preserving stock Bank~1
+Zephyr firmware untouched, OpenOCD flashes Bank~2 (\texttt{0x081E0000}). The
+MCU runs on its deterministic \ZjSilSysclkMhz\,MHz MSI clock with
+\texttt{FLASH\_ACR=0x00000104} (\ZjSilFlashWs{} Flash wait states + prefetch
+enabled, matching STM32U585's 160\,MHz Flash wait-state ratio so cycle counts
+directly capture high-clock wait-state fetch penalties), executing all 3 cache
+regimes $\times$ 12 arms ($N=200$ timed iterations + 20 warmup each;
+\ZjSilSvcCount{} live \texttt{SVC \#0} transitions) while recording exact 1:1
+CPU cycle deltas via hardware \texttt{DWT->CYCCNT} and
+\texttt{ICACHE->HMONR/MMONR} counters into a binary telemetry mailbox at
+\texttt{0x20040000}.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_silicon_microarch.pdf}
 \caption{Physical STM32U585 Cortex-M33 silicon (\texttt{\ZjSilProvenance})
 microarchitectural cache and Flash wait-state ablation across three regimes at
-\ZjSilFlashWs{} Flash wait states (error bars indicate exact observed
-$\max - \min$ cycle jitter over $N=200$ iterations). (a)~End-to-end Mbed~TLS
-SHA-256 cycles across Warm 2-way ICACHE, Cold-Flush eviction, and Uncached 4-WS
-Flash. (b)~Pure ARMv8-M PMSAv8 MPU + \texttt{SVC \#0} gate cycles and hardware
-\texttt{ICACHE->MMONR} misses across regimes.}
+\ZjSilFlashWs{} Flash wait states (error bars: exact observed $\max - \min$
+cycle jitter over $N=200$ iterations). (a)~End-to-end 64\,B Mbed~TLS SHA-256
+cycles comparing Direct, $O(1)$ SW Bitmask, $O(D)$ SW ACL ($D=32$), and
+Zero-Jitter VEX MPU. (b)~Pure hardened ARMv8-M PMSAv8 + \texttt{PSPLIM} gate
+cycles and hardware \texttt{ICACHE->MMONR} misses (\texttt{miss=n/a} when
+ICACHE is bypassed).}
 \label{fig:silicon}
 \end{figure*}
 
@@ -729,88 +870,112 @@ Bounds (\texttt{\ZjSilProvenance}, \ZjSilFlashWs{} Flash WS, \texttt{DWT->CYCCNT
 cycles, $N=200$/arm).}
 \label{tab:silicon_regimes}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}llrrrr@{}}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-\textbf{Cache Regime} & \textbf{Arm} & \textbf{P50} & \textbf{Jitter} & \textbf{Ovhd.} & \textbf{IC Misses} \\
+\textbf{Cache Regime} & \textbf{Arm} & \textbf{P50} & \textbf{Max} & \textbf{Jit} & \textbf{Ovhd.} & \textbf{IC Miss} \\
 \midrule
-Warm 2-way ICACHE & \texttt{baseline\_direct} & \ZjSilWarmDirectP & \ZjSilWarmDirectJit & +0.00\% & 8 \\
-(8\,KB, 4\,WS)    & \texttt{sw\_policy} ($D{=}32$) & \ZjSilWarmSwThirtyTwoP & \ZjSilWarmSwThirtyTwoJit & +\ZjSilWarmSwThirtyTwoOvhd\% & 0 \\
-                  & \texttt{mpu\_gate\_only} & \ZjSilWarmGateP & \ZjSilWarmGateJit & --- & 9 \\
-                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilWarmMpuP} & \textbf{\ZjSilWarmMpuJit} & \textbf{+\ZjSilWarmMpuOvhd\%} & \textbf{\ZjSilWarmMpuMiss} \\
+Warm 2-way ICACHE & \texttt{direct\_sha256} & \ZjSilWarmDirectP & \ZjSilWarmDirectMax & \ZjSilWarmDirectJit & +0.00\% & \ZjSilWarmDirectMiss \\
+(8\,KB, 4\,WS)    & \texttt{sw\_o1\_bitmask} & \ZjSilWarmBitmaskP & \ZjSilWarmBitmaskMax & \ZjSilWarmBitmaskJit & +\ZjSilWarmBitmaskOvhd\% & \ZjSilWarmBitmaskMiss \\
+                  & \texttt{sw\_policy} ($D{=}32$) & \ZjSilWarmSwThirtyTwoP & \ZjSilWarmSwThirtyTwoMax & \ZjSilWarmSwThirtyTwoJit & +\ZjSilWarmSwThirtyTwoOvhd\% & \ZjSilWarmSwThirtyTwoMiss \\
+                  & \texttt{mpu\_gate\_only} & \ZjSilWarmGateP & \ZjSilWarmGateMax & \ZjSilWarmGateJit & --- & \ZjSilWarmGateMiss \\
+                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilWarmMpuP} & \textbf{\ZjSilWarmMpuMax} & \textbf{\ZjSilWarmMpuJit} & \textbf{+\ZjSilWarmMpuOvhd\%} & \textbf{\ZjSilWarmMpuMiss} \\
 \midrule
-Cold-Flush ICACHE & \texttt{baseline\_direct} & \ZjSilColdDirectP & \ZjSilColdDirectJit & +0.00\% & 37,208 \\
-(Invalidate/iter) & \texttt{sw\_policy} ($D{=}32$) & \ZjSilColdSwThirtyTwoP & \ZjSilColdSwThirtyTwoJit & +1.71\% & 38,801 \\
-                  & \texttt{mpu\_gate\_only} & \ZjSilColdGateP & \ZjSilColdGateJit & --- & 6,005 \\
-                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilColdMpuP} & \textbf{\ZjSilColdMpuJit} & \textbf{+\ZjSilColdMpuOvhd\%} & \textbf{\ZjSilColdMpuMiss} \\
+Cold-Flush ICACHE & \texttt{direct\_sha256} & \ZjSilColdDirectP & \ZjSilColdDirectMax & \ZjSilColdDirectJit & +0.00\% & \ZjSilColdDirectMiss \\
+(Invalidate/iter) & \texttt{sw\_o1\_bitmask} & \ZjSilColdBitmaskP & \ZjSilColdBitmaskMax & \ZjSilColdBitmaskJit & +\ZjSilColdBitmaskOvhd\% & \ZjSilColdBitmaskMiss \\
+                  & \texttt{sw\_policy} ($D{=}32$) & \ZjSilColdSwThirtyTwoP & \ZjSilColdSwThirtyTwoMax & \ZjSilColdSwThirtyTwoJit & +\ZjSilColdSwThirtyTwoOvhd\% & \ZjSilColdSwThirtyTwoMiss \\
+                  & \texttt{mpu\_gate\_only} & \ZjSilColdGateP & \ZjSilColdGateMax & \ZjSilColdGateJit & --- & \ZjSilColdGateMiss \\
+                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilColdMpuP} & \textbf{\ZjSilColdMpuMax} & \textbf{\ZjSilColdMpuJit} & \textbf{+\ZjSilColdMpuOvhd\%} & \textbf{\ZjSilColdMpuMiss} \\
 \midrule
-Uncached Flash    & \texttt{baseline\_direct} & \ZjSilOffDirectP & \ZjSilOffDirectJit & +0.00\% & n/a \\
-(ICACHE Bypass)   & \texttt{sw\_policy} ($D{=}32$) & \ZjSilOffSwThirtyTwoP & \ZjSilOffSwThirtyTwoJit & +1.97\% & n/a \\
-                  & \texttt{mpu\_gate\_only} & \ZjSilOffGateP & \ZjSilOffGateJit & --- & n/a \\
-                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilOffMpuP} & \textbf{\ZjSilOffMpuJit} & \textbf{+\ZjSilOffMpuOvhd\%} & n/a \\
+Uncached Flash    & \texttt{direct\_sha256} & \ZjSilOffDirectP & \ZjSilOffDirectMax & \ZjSilOffDirectJit & +0.00\% & n/a \\
+(ICACHE Bypass)   & \texttt{sw\_o1\_bitmask} & \ZjSilOffBitmaskP & \ZjSilOffBitmaskMax & \ZjSilOffBitmaskJit & +\ZjSilOffBitmaskOvhd\% & n/a \\
+                  & \texttt{sw\_policy} ($D{=}32$) & \ZjSilOffSwThirtyTwoP & \ZjSilOffSwThirtyTwoMax & \ZjSilOffSwThirtyTwoJit & +\ZjSilOffSwThirtyTwoOvhd\% & n/a \\
+                  & \texttt{mpu\_gate\_only} & \ZjSilOffGateP & \ZjSilOffGateMax & \ZjSilOffGateJit & --- & n/a \\
+                  & \textbf{\texttt{mpu\_sha256}} & \textbf{\ZjSilOffMpuP} & \textbf{\ZjSilOffMpuMax} & \textbf{\ZjSilOffMpuJit} & \textbf{+\ZjSilOffMpuOvhd\%} & n/a \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 Table~\ref{tab:qemu_vs_silicon}, Table~\ref{tab:silicon_regimes}, and
-Figures~\ref{fig:jitter}--\ref{fig:silicon} yield four key physical-silicon
-insights that directly complement QEMU \texttt{-icount}:
+Figures~\ref{fig:jitter}--\ref{fig:silicon} establish five physical-silicon
+findings:
 \begin{enumerate}
-  \item \textbf{True Silicon Noise Floor vs.\ Algorithmic Jitter:} Unlike QEMU
-  \texttt{-icount} (where retired-instruction jitter is identically 0), physical
-  STM32U585 silicon exhibits a tiny \ZjSilWarmDirectJit{}-cycle ($\pm 0.04\%$)
-  microarchitectural baseline jitter even for unsandboxed
-  \texttt{baseline\_direct}, attributable to Flash prefetch buffer phase and
-  AHB bus alignment across iterations. Zero-Jitter VEX's ARMv8-M PMSAv8 MPU
-  sandbox matches this exact hardware noise floor at
-  \textbf{\ZjSilWarmMpuJit{} cycles} (gate-only jitter:
-  \ZjSilWarmGateJit{} cycles), eliminating
-  \textbf{\ZjSilWarmJitElimThirtyTwoPct\%} of jitter vs.\ the $D=32$ software
-  ACL monitor (\ZjSilWarmSwThirtyTwoJit{} cycles) and
+  \item \textbf{True Silicon Noise Floor vs.\ Algorithmic Jitter:} Physical
+  STM32U585 silicon exhibits a \ZjSilWarmDirectJit{}-cycle ($\pm 0.04\%$)
+  microarchitectural baseline jitter even on unsandboxed \texttt{direct\_sha256}
+  due to Flash prefetch buffer alignment. Zero-Jitter VEX's hardened MPU
+  sandbox matches this floor at \textbf{\ZjSilWarmMpuJit{} cycles} (pure gate:
+  \ZjSilWarmGateP{} cycles, jitter \ZjSilWarmGateJit{} cycles), eliminating
+  \textbf{\ZjSilWarmJitElimThirtyTwoPct\%} of jitter vs.\ $D=32$ software ACL
+  (\ZjSilWarmSwThirtyTwoJit{} cycles) and
   \textbf{\ZjSilWarmJitElimSixtyFourPct\%} vs.\ $D=64$
-  (\ZjSilWarmSwSixtyFourJit{} cycles) while incurring only
-  \textbf{+\ZjSilWarmMpuOvhd\%} mean cycle overhead (\ZjSilWarmGateP{} cycles
-  per round-trip gate vs.\ \ZjQemuGateInsns{} instructions in QEMU, capturing
-  real Cortex-M33 exception-stacking, \texttt{DSB}/\texttt{ISB} pipeline drain,
-  and Flash fetch latency!).
-  \item \textbf{Bounded Cold-Cache Eviction Penalty:} Invalidating the entire
-  8\,KB 2-way ICACHE before every single timed iteration (modeling worst-case
-  RTOS preemption by an unrelated task) drives hardware \texttt{ICACHE->MMONR}
-  misses on \texttt{mpu\_sha256} from \ZjSilWarmMpuMiss{} to
-  \ZjSilColdMpuMiss{}, adding a tightly bounded, reproducible
-  \textbf{+\ZjSilColdEvictPen{}-cycle} cache-refill penalty
-  (+\ZjSilColdGatePen{} cycles on the pure gate) while keeping per-iteration
-  jitter at just \ZjSilColdMpuJit{} cycles.
-  \item \textbf{ASIL-D Uncached Flash Mode:} Bypassing ICACHE completely at
-  4~Flash wait states eliminates cache-state dependence altogether (common in
-  strict ISO~26262 ASIL-D WCET certification); \texttt{mpu\_sha256} executes in
-  \ZjSilOffMpuP{} cycles (+\ZjSilOffMpuOvhd\% overhead) with \ZjSilOffMpuJit{}
-  cycles of jitter vs.\ \ZjSilOffSwThirtyTwoJit{} cycles ($D=32$) and
-  \ZjSilOffSwSixtyFourJit{} cycles ($D=64$) for the software monitor
-  (\textbf{\ZjSilOffJitElimThirtyTwoPct\%} jitter elimination).
-  \item \textbf{Live Hardware Containment on Both Targets:}
-  Table~\ref{tab:probes} confirms that all three adversarial probes (A1--A3)
-  triggered synchronous hardware \texttt{MemManage} traps on \emph{both} QEMU
-  Cortex-M3 and physical STM32U585 Cortex-M33 silicon with identical
-  architectural \texttt{CFSR} fault signatures and intact core secret RAM.
+  (\ZjSilWarmSwSixtyFourJit{} cycles) at +\ZjSilWarmMpuOvhd\% mean overhead.
+  \item \textbf{Comparison Against $O(1)$ Software Bitmask:} An $O(1)$
+  software capability bitmask (\texttt{sw\_o1\_bitmask}) achieves
+  +\ZjSilWarmBitmaskOvhd\% overhead and \ZjSilWarmBitmaskJit{}-cycle jitter,
+  proving that flat timing is achievable in software---but \emph{only without
+  hardware memory isolation}: any C memory-corruption exploit inside the parser
+  trivially bypasses an in-address-space bitmask check. Hardware MPU
+  enforcement pays +\ZjSilWarmMpuOvhd\% (+181 cycles over bitmask on SHA-256)
+  to gain non-bypassable architectural isolation verified by all 6 live probes.
+  \item \textbf{Short-Lived Stage-1 Parsers \& Marshaling Amortization:}
+  Isolating real Mbed~TLS \texttt{asn1parse.c} (64\,B DER, \ZjSilWarmDirectAsnP{}
+  cycles direct) and DNS wire parsing (64\,B, \ZjSilWarmDirectDnsP{} cycles
+  direct) with explicit 64\,B input + 16\,B output arena marshaling costs
+  \ZjSilWarmMpuAsnP{} cycles (+\ZjSilWarmMpuAsnOvhd\%, jit \ZjSilWarmMpuAsnJit{})
+  and \ZjSilWarmMpuDnsP{} cycles (+\ZjSilWarmMpuDnsOvhd\%, jit
+  \ZjSilWarmMpuDnsJit{}) warm, rising to +\ZjSilColdMpuAsnOvhd\% /
+  +\ZjSilColdMpuDnsOvhd\% cold and +\ZjSilOffMpuAsnOvhd\% /
+  +\ZjSilOffMpuDnsOvhd\% uncached. This quantifies an actionable architectural
+  guideline for ECU integrators: fine-grained per-field sandboxing of
+  sub-2,000-cycle parsers incurs $\sim$50\% relative overhead, whereas batching
+  multi-field protocol frames or cryptographic kernels amortizes the fixed
+  \ZjSilWarmGateP{}-cycle gate below 2\%.
+  \item \textbf{Bounded Cold-Flush Eviction \& ASIL-D Uncached Flash:}
+  Invalidating the 8\,KB 2-way ICACHE before every iteration drives
+  \texttt{mpu\_sha256} misses from \ZjSilWarmMpuMiss{} to \ZjSilColdMpuMiss{},
+  adding a tightly bounded +\ZjSilColdEvictPen{}-cycle median penalty
+  (+\ZjSilColdGatePen{} cycles on the gate; max gate delta
+  \ZjSilColdGateEvictMax{} cycles) with \ZjSilColdMpuJit{}-cycle jitter.
+  Bypassing ICACHE completely (4-WS ASIL-D uncached mode) executes
+  \texttt{mpu\_sha256} in \ZjSilOffMpuP{} cycles (+\ZjSilOffMpuOvhd\%) with
+  \ZjSilOffMpuJit{} cycles jitter (\textbf{\ZjSilOffJitElimThirtyTwoPct\%}
+  jitter elimination vs.\ $D=32$ software ACL).
+  \item \textbf{6/6 Live Hardware Containment Probes Trapped:}
+  Table~\ref{tab:probes} confirms all six adversarial probes (\texttt{A1},
+  \texttt{A2}, \texttt{A3}, \texttt{A4a}, \texttt{A4b}, \texttt{A5}) trapped
+  synchronously with \textbf{zero \texttt{HardFault}s} and intact secrets on
+  both QEMU Cortex-M3 and physical STM32U585 silicon. Notably, \texttt{A4a}
+  (\texttt{PSP=0x20008020 + SVC \#0}) triggers \texttt{UsageFault STKOF}
+  (\texttt{0x00100000}) via hardware \texttt{PSPLIM} on Cortex-M33 and
+  \texttt{MemManage MSTKERR} (\texttt{0x00000010}) via disabled Core Secret +
+  \texttt{PRIVDEFENA=0} on Cortex-M3, while \texttt{A4b} (\texttt{PSP} into
+  MMIO) triggers \texttt{MemManage MSTKERR} on both targets.
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Live Hardware \texttt{MemManage} Containment Probes Verified on QEMU
-Cortex-M3 (\texttt{L2}) and Physical STM32U585 Cortex-M33 (\texttt{L3}).}
+\caption{All 6 Live Hardware Containment Probes (\texttt{A1}--\texttt{A5})
+Verified with 0 \texttt{HardFault}s on QEMU Cortex-M3 (\texttt{L2}) and
+Physical STM32U585 Cortex-M33 Silicon (\texttt{L3}).}
 \label{tab:probes}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lllll@{}}
 \toprule
-\textbf{Probe (Goal)} & \textbf{Target} & \textbf{Trapped} & \textbf{CFSR (Fault)} & \textbf{MMFAR / State} \\
+\textbf{Probe (Attack Vector)} & \textbf{Target} & \textbf{Exception} & \textbf{CFSR} & \textbf{Fault Addr. / Invariant} \\
 \midrule
-A1: Core Secret RW & L2 QEMU M3  & Yes & \texttt{\ZjQemuProbeSecretCfsr} & \texttt{\ZjQemuProbeSecretMmfar} (intact) \\
-A1: Core Secret RW & L3 STM32 M33 & Yes & \texttt{\ZjSilProbeSecretCfsr}  & \texttt{\ZjSilProbeSecretMmfar} (intact) \\
-A2: \texttt{XN=1} Arena Exec & L2 QEMU M3  & Yes & \texttt{\ZjQemuProbeNxCfsr} & \texttt{IACCVIOL} \\
-A2: \texttt{XN=1} Arena Exec & L3 STM32 M33 & Yes & \texttt{\ZjSilProbeNxCfsr}  & \texttt{IACCVIOL} \\
-A3: Priv.\ MMIO Write & L2 QEMU M3  & Yes & \texttt{\ZjQemuProbeMmioCfsr} & \texttt{\ZjQemuProbeMmioMmfar} (UART0) \\
-A3: Priv.\ MMIO Write & L3 STM32 M33 & Yes & \texttt{\ZjSilProbeMmioCfsr}  & \texttt{\ZjSilProbeMmioMmfar} (ICACHE) \\
+A1: Core Secret RW & L2 QEMU M3   & \texttt{MemManage}  & \texttt{\ZjQemuProbeSecretCfsr} & \texttt{\ZjQemuProbeSecretMmfar} (16w intact) \\
+A1: Core Secret RW & L3 STM32 M33 & \texttt{MemManage}  & \texttt{\ZjSilProbeSecretCfsr}  & \texttt{\ZjSilProbeSecretMmfar} (16w intact) \\
+A2: \texttt{XN=1} Arena Exec & L2 QEMU M3   & \texttt{MemManage}  & \texttt{\ZjQemuProbeNxCfsr}     & \texttt{IACCVIOL} (no exec) \\
+A2: \texttt{XN=1} Arena Exec & L3 STM32 M33 & \texttt{MemManage}  & \texttt{\ZjSilProbeNxCfsr}      & \texttt{IACCVIOL} (no exec) \\
+A3: Priv.\ MMIO Write & L2 QEMU M3   & \texttt{MemManage}  & \texttt{\ZjQemuProbeMmioCfsr}   & \texttt{\ZjQemuProbeMmioMmfar} (UART0 intact) \\
+A3: Priv.\ MMIO Write & L3 STM32 M33 & \texttt{MemManage}  & \texttt{\ZjSilProbeMmioCfsr}    & \texttt{\ZjSilProbeMmioMmfar} (ICACHE intact) \\
+A4a: \texttt{PSP} Pivot (Secret) & L2 QEMU M3   & \texttt{MemManage}  & \texttt{\ZjQemuProbePspCoreCfsr}& \texttt{MSTKERR} (secret+PC intact) \\
+A4a: \texttt{PSP} Pivot (Secret) & L3 STM32 M33 & \texttt{UsageFault} & \texttt{\ZjSilProbePspCoreCfsr} & \texttt{STKOF} via \texttt{PSPLIM} (intact) \\
+A4b: \texttt{PSP} Pivot (MMIO)   & L2 QEMU M3   & \texttt{MemManage}  & \texttt{\ZjQemuProbePspMmioCfsr}& \texttt{MSTKERR} (\texttt{PRIVDEFENA=0}) \\
+A4b: \texttt{PSP} Pivot (MMIO)   & L3 STM32 M33 & \texttt{MemManage}  & \texttt{\ZjSilProbePspMmioCfsr} & \texttt{MSTKERR} (\texttt{PRIVDEFENA=0}) \\
+A5: SCS/MPU Tamper & L2 QEMU M3   & \texttt{BusFault}   & \texttt{\ZjQemuProbeScsCfsr}    & \texttt{BFAR=\ZjQemuProbeScsBfar} (MPU on) \\
+A5: SCS/MPU Tamper & L3 STM32 M33 & \texttt{BusFault}   & \texttt{\ZjSilProbeScsCfsr}     & \texttt{BFAR=\ZjSilProbeScsBfar} (MPU on) \\
 \bottomrule
 \end{tabular}%
 }
@@ -818,82 +983,80 @@ A3: Priv.\ MMIO Write & L3 STM32 M33 & Yes & \texttt{\ZjSilProbeMmioCfsr}  & \te
 
 \section{Security \& Adaptive Adversary Analysis}
 \label{sec:security_analysis}
-We evaluate Zero-Jitter VEX against an adaptive adversary who knows the exact
-memory map (Table~\ref{tab:mpu_map}), trampoline assembly
-(Listing~\ref{lst:trampoline}), and VEX attestation schema.
+We evaluate Zero-Jitter VEX against an adaptive adversary with full knowledge
+of Table~\ref{tab:mpu_map}, Listing~\ref{lst:trampoline}, and the OpenVEX
+schema.
 
-\textbf{A1--A3: Direct Memory, Code-Injection, and MMIO Attacks.}
-As mechanically proved in Theorem~\ref{thm:mpu_contain} and empirically
-confirmed in Table~\ref{tab:probes}, any unprivileged read or write to
-privileged Core SRAM (\texttt{0x20000000--0x20007FFF}), Core Secret RAM
-(\texttt{0x20008000--0x20008FFF}), or peripheral MMIO
-(\texttt{0x40000000--0x5FFFFFFF}) traps synchronously with
-\texttt{CFSR=0x00000082} (\texttt{MMARVALID|DACCVIOL}). Likewise, redirecting
-control flow into attacker-written bytes inside the 64\,KB Sandbox Arena traps
-synchronously with \texttt{CFSR=0x00000001} (\texttt{IACCVIOL}) because
-Region~3 carries \texttt{XN=1}.
+\textbf{A1--A3 (Memory, W\^{}X, and MMIO Attacks):} Mechanically proved in
+Theorem~\ref{thm:mpu_contain} and verified live in Table~\ref{tab:probes}, any
+unprivileged access outside Region~3 traps synchronously
+(\texttt{CFSR=0x00000082} for \texttt{DACCVIOL+MMARVALID};
+\texttt{0x00000001} for \texttt{IACCVIOL}).
 
-\textbf{A4: Sandbox Stack-Pivot \& Corrupted \texttt{PSP} Return Attack.}
-A sophisticated attacker who compromises a sandboxed kernel may corrupt the
-unprivileged Process Stack Pointer (\texttt{PSP})---pointing it at Core Secret
-RAM or unmapped memory---immediately prior to executing \texttt{SVC \#0} in an
-attempt to confuse \texttt{SVC\_Handler} or hijack the core's return frame.
-Zero-Jitter VEX defeats this structurally: \texttt{SVC\_Handler} and
-\texttt{MemManage\_Handler} immediately switch \texttt{MSP} onto the dedicated
-privileged \texttt{g\_handler\_stack\_top}, ignore all fields of the untrusted
-\texttt{PSP} frame except the scalar integer return value \texttt{r0} (and
-ignore \texttt{PSP} entirely on \texttt{MemManage}), synthesize a fresh
-exception return frame on the saved privileged \texttt{g\_core\_saved\_msp},
-and resume exclusively at the fixed privileged label \texttt{g\_core\_return\_pc}
-via \texttt{EXC\_RETURN = 0xFFFFFFF9}.
+\textbf{A4 (Bidirectional \texttt{PushStack} \texttt{PSP} Stack-Pivot):}
+Setting \texttt{PSP=0x20008020} (Core Secret RAM) or \texttt{PSP=0x40030420}
+(MMIO) and executing \texttt{SVC \#0} cannot corrupt trusted memory because
+hardware \texttt{PSPLIM=0x20020000} blocks below-arena stacking via
+\texttt{UsageFault STKOF} while disabled Regions~1--2 plus
+\texttt{PRIVDEFENA=0} block any non-arena stacking via \texttt{MemManage
+MSTKERR}. As defense-in-depth, \texttt{svc\_handle\_c} strictly checks
+$\texttt{PSP} \in [\texttt{0x20020000}, \texttt{0x2002FFE0}]$ and 4-byte
+alignment before reading the scalar return register \texttt{r0}, and
+\texttt{fault\_handle\_c} clears \texttt{SCB\_SHCSR.SVCALLPENDED} before
+synthesizing a clean return frame on \texttt{g\_core\_saved\_msp - 32}.
 
-\textbf{A5: Control-Register \& MPU Reconfiguration Tampering.}
-Attempting to execute \texttt{MSR CONTROL, r0} or \texttt{CPSID I} from
-Unprivileged Thread Mode is silently ignored by the ARMv7-M/v8-M ISA
-specification~\cite{armv8m_arm}, while attempting to write
-\texttt{MPU\_CTRL}/\texttt{MPU\_RLAR} or \texttt{SCB\_VTOR} in the Private
-Peripheral Bus (\texttt{0xE000E000--0xE000EFFF}) traps unconditionally because
-the System Control Space is architecturally restricted to privileged accesses.
+\textbf{A5 (Control-Register \& SCS/MPU Tampering):} Executing
+\texttt{MSR CONTROL, \#0} or \texttt{CPSID I} in Unprivileged Thread Mode is
+architecturally ignored~\cite{armv8m_arm}, and writing \texttt{MPU\_CTRL}
+(\texttt{0xE000ED94}) traps live with \texttt{BusFault}
+(\texttt{CFSR=0x00008200}, \texttt{BFAR=0xe000ed94}) leaving MPU protection
+enabled.
 
-\textbf{A6: OpenVEX Downgrade \& LTO-Inlining Evasion.}
-Every OpenVEX document emitted by Zero-Jitter VEX embeds the SHA-256 hash of
-its canonical statement set, hardware sandbox policy, and compiled firmware
-artifact, ensuring any single-bit modification to a VEX justification is
-rejected by downstream OEM verification gates. Furthermore, because VEX
-reachability verification executes prior to destructive cross-module LTO symbol
-erasure (Section~\ref{sec:eval_corpus}), an adversary cannot rely on compiler
-inlining to mask a live CVE from fleet compliance scanners.
+\textbf{A6 (Signed OpenVEX Integrity \& LTO Evasion):} Every emitted OpenVEX
+statement binds the canonical JSON payload, capability manifest, and firmware
+SHA-256 inside a cryptographically signed DSSE/in-toto envelope (ECDSA-P256 or
+Ed25519 verified against the OEM CI trust root), defeating unsigned digest
+forgery, while DWARF \texttt{DW\_TAG\_inlined\_subroutine} inspection closes
+LTO-based symbol-table evasion.
+
+\textbf{A7 (Infinite-Loop DoS \& Watchdog Preemption):} A hijacked sandbox that
+enters an infinite loop cannot corrupt privileged state, but could exceed its
+WCET budget. In production deployment, a privileged SysTick/IWDG timer
+interrupt configured at higher NVIC priority than \texttt{SVCall} preempts the
+sandbox after its budget quantum, invokes the same assembly-first
+\texttt{MPU\_CTRL=0x05} prologue, and reclaims control via
+\texttt{prepare\_core\_return\_frame(0xFFFFFFFF)} without resetting the ECU.
 
 \begin{table*}[t]
 \centering
-\caption{Complete \ZjCorpusCves{}-CVE Ground-Truth Traceability Catalog Across
-Pinned Mbed~TLS~v3.5.2 and lwIP~\texttt{STABLE-2\_1\_3\_RELEASE} Sources.}
+\caption{Complete \ZjCorpusCves{}-CVE NVD-Audited Ground-Truth Traceability
+Catalog Across Pinned Mbed~TLS~v3.5.2 and lwIP~\texttt{STABLE-2\_1\_3\_RELEASE}.}
 \label{tab:cve_catalog}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llllll@{}}
+\begin{tabular}{@{}lllllll@{}}
 \toprule
-\textbf{CVE ID} & \textbf{Library} & \textbf{CWE} & \textbf{Vendored Source File} & \textbf{Tracked Vulnerable Symbol(s)} & \textbf{GT Affected Profiles} \\
+\textbf{CVE ID} & \textbf{Lib. (Affected)} & \textbf{CWE} & \textbf{Vendored Source File} & \textbf{Explicit Tracked C Symbol(s)} & \textbf{GT Affected Profiles} \\
 \midrule
-CVE-2024-30166 & Mbed~TLS & CWE-120 & \texttt{library/ssl\_tls13\_server.c} & \texttt{mbedtls\_ssl\_tls13\_handshake\_server\_step} & \texttt{p9} \\
-CVE-2024-28755 & Mbed~TLS & CWE-416 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_session\_reset} & \texttt{p8} \\
-CVE-2024-28836 & Mbed~TLS & CWE-295 & \texttt{library/ssl\_tls12\_server.c} & \texttt{mbedtls\_ssl\_handshake\_server\_step} & \texttt{p9} \\
-CVE-2024-28960 & Mbed~TLS & CWE-125 & \texttt{library/psa\_crypto.c} & \texttt{psa\_import\_key}, \texttt{psa\_sign\_hash} & \texttt{p1, p8, p9} \\
-CVE-2024-45159 & Mbed~TLS & CWE-295 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_get\_verify\_result} & \texttt{p8} \\
-CVE-2024-49195 & Mbed~TLS & CWE-787 & \texttt{library/pkwrite.c} & \texttt{mbedtls\_pk\_write\_key\_der/pem} & \texttt{p4} \\
-CVE-2025-27809 & Mbed~TLS & CWE-416 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_set\_hostname} & \texttt{p8} \\
-CVE-2025-27810 & Mbed~TLS & CWE-20  & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_handshake} & \texttt{p8, p9} \\
-CVE-2025-47917 & Mbed~TLS & CWE-416 & \texttt{library/x509\_create.c} & \texttt{mbedtls\_x509\_string\_to\_names} & \texttt{p4} \\
-CVE-2025-48965 & Mbed~TLS & CWE-416 & \texttt{library/asn1write.c} & \texttt{mbedtls\_asn1\_store\_named\_data} & \texttt{p4} \\
-CVE-2025-54764 & Mbed~TLS & CWE-208 & \texttt{library/bignum.c} & \texttt{mbedtls\_mpi\_gcd}, \texttt{mbedtls\_rsa\_complete} & \texttt{p2, p8, p9} \\
-CVE-2025-49087 & Mbed~TLS & CWE-203 & \texttt{library/cipher.c} & \texttt{mbedtls\_cipher\_finish} & \texttt{p3, p8, p9} \\
+CVE-2024-30166 & Mbed~TLS (3.3.0--3.5.2) & CWE-121 & \texttt{library/ssl\_tls13\_server.c} & \texttt{mbedtls\_ssl\_tls13\_handshake\_server\_step} & \texttt{p9} \\
+CVE-2024-28755 & Mbed~TLS (3.5.0--3.5.2) & CWE-326 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_session\_reset} & \texttt{p8} \\
+CVE-2024-28836 & Mbed~TLS (3.5.0--3.5.2) & CWE-835 & \texttt{library/ssl\_tls12\_server.c} & \texttt{mbedtls\_ssl\_handshake\_server\_step} & \texttt{p9} \\
+CVE-2024-28960 & Mbed~TLS (3.x $<$ 3.6.0) & CWE-284 & \texttt{library/psa\_crypto.c} & \texttt{psa\_import\_key}, \texttt{psa\_sign\_hash} & \texttt{p1, p8, p9} \\
+CVE-2024-45159 & Mbed~TLS (3.2.0--3.6.0) & CWE-295 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_get\_verify\_result} & \texttt{p8, p9} \\
+CVE-2024-49195 & Mbed~TLS (3.5.0--3.6.1) & CWE-787 & \texttt{library/pkwrite.c} & \texttt{mbedtls\_pk\_write\_key\_der}, \texttt{mbedtls\_pk\_write\_key\_pem} & \texttt{p4} \\
+CVE-2025-27809 & Mbed~TLS ($\le$ 3.6.2) & CWE-1188 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_set\_hostname} & \texttt{p8} \\
+CVE-2025-27810 & Mbed~TLS ($<$ 3.6.3) & CWE-908 & \texttt{library/ssl\_tls.c} & \texttt{mbedtls\_ssl\_handshake} & \texttt{p8, p9} \\
+CVE-2025-47917 & Mbed~TLS ($\le$ 3.6.3) & CWE-416 & \texttt{library/x509\_create.c} & \texttt{mbedtls\_x509\_string\_to\_names} & \texttt{p4} \\
+CVE-2025-48965 & Mbed~TLS ($<$ 3.6.4) & CWE-476 & \texttt{library/asn1write.c} & \texttt{mbedtls\_asn1\_store\_named\_data} & \texttt{p4} \\
+CVE-2025-54764 & Mbed~TLS ($<$ 3.6.5) & CWE-385 & \texttt{library/bignum.c} & \texttt{mbedtls\_mpi\_gcd}, \texttt{mbedtls\_rsa\_complete} & \texttt{p1, p2, p8, p9} \\
+CVE-2025-59438 & Mbed~TLS ($\le$ 3.6.4) & CWE-208 & \texttt{library/cipher.c} & \texttt{mbedtls\_cipher\_finish}, \texttt{mbedtls\_cipher\_crypt} & \texttt{p3, p8, p9} \\
 \midrule
-CVE-2020-22283 & lwIP & CWE-125 & \texttt{src/core/ipv6/icmp6.c} & \texttt{icmp6\_send\_response\_with\_addrs\_and\_netif}, \texttt{icmp6\_input} & \texttt{p5, p6, p9} \\
-CVE-2026-8836  & lwIP & CWE-125 & \texttt{src/apps/snmp/snmp\_msg.c} & \texttt{snmp\_parse\_inbound\_frame}, \texttt{snmp\_receive}, \texttt{snmp\_init} & \texttt{p9} \\
-CVE-2026-119053 & lwIP & CWE-787 & \texttt{src/apps/snmp/snmp\_pbuf\_stream.c} & \texttt{snmp\_pbuf\_stream\_writeto/init} & \texttt{p9} \\
-CVE-2026-112062 & lwIP & CWE-125 & \texttt{src/apps/mdns/mdns.c} & \texttt{mdns\_handle\_response}, \texttt{mdns\_recv}, \texttt{mdns\_resp\_init} & \texttt{p9} \\
-CVE-2026-87121 & lwIP & CWE-476 & \texttt{src/apps/mqtt/mqtt.c} & \texttt{mqtt\_client\_connect}, \texttt{mqtt\_client\_new} & \texttt{p7} \\
-CVE-2026-133944 & lwIP & CWE-125 & \texttt{src/core/dns.c} & \texttt{dns\_compare\_name}, \texttt{dns\_recv}, \texttt{dns\_gethostbyname} & \texttt{p6, p7} \\
-CVE-2026-147165 & lwIP & CWE-125 & \texttt{src/core/ipv4/dhcp.c} & \texttt{dhcp\_recv}, \texttt{dhcp\_start} & \texttt{p6} \\
+CVE-2026-147166 & lwIP ($\le$ 2.2.1) & CWE-191 & \texttt{src/core/tcp\_in.c} & \texttt{tcp\_receive}, \texttt{tcp\_input} & \texttt{p5, p6, p9} \\
+CVE-2026-8836  & lwIP ($\le$ 2.2.1) & CWE-121 & \texttt{src/apps/snmp/snmp\_msg.c} & \texttt{snmp\_parse\_inbound\_frame}, \texttt{snmp\_receive}, \texttt{snmp\_init} & \texttt{p9} \\
+CVE-2026-119053 & lwIP (2.0.0--2.2.1) & CWE-125 & \texttt{src/apps/snmp/snmp\_pbuf\_stream.c} & \texttt{snmp\_pbuf\_stream\_writeto}, \texttt{snmp\_pbuf\_stream\_init} & \texttt{p9} \\
+CVE-2026-87121 & lwIP (2.0.1--2.2.1) & CWE-787 & \texttt{src/apps/mqtt/mqtt.c} & \texttt{mqtt\_parse\_incoming}, \texttt{mqtt\_tcp\_recv\_cb}, \texttt{mqtt\_client\_connect} & \texttt{p7} \\
+CVE-2026-148995 & lwIP (2.1.0--2.2.1) & CWE-416 & \texttt{src/apps/mqtt/mqtt.c} & \texttt{mqtt\_tcp\_sent\_cb}, \texttt{mqtt\_request\_time\_elapsed}, \texttt{mqtt\_cyclic\_timer} & \texttt{p7} \\
+CVE-2026-133944 & lwIP (1.3.0--2.2.1) & CWE-125 & \texttt{src/core/dns.c} & \texttt{dns\_compare\_name}, \texttt{dns\_recv}, \texttt{dns\_gethostbyname} & \texttt{p6, p7} \\
+CVE-2026-91018 & lwIP (2.0.1--2.2.1) & CWE-415 & \texttt{src/netif/lowpan6.c} & \texttt{lowpan6\_input} & (none; neg.\ ctrl) \\
 \bottomrule
 \end{tabular}%
 }
@@ -901,89 +1064,117 @@ CVE-2026-147165 & lwIP & CWE-125 & \texttt{src/core/ipv4/dhcp.c} & \texttt{dhcp\
 
 \section{Discussion: WCET Integration \& Threats to Validity}
 \label{sec:threats}
-\textbf{Integrating Hardware Bounds into ISO~26262 WCET Analysis.}
-Our dual-provenance measurements provide an exact analytical WCET equation for
-automotive integrators: a sandboxed kernel's worst-case cycle budget on
-STM32U585 is bounded by
-$C_{\mathrm{WCET}} = C_{\mathrm{warm}} + \Delta_{\mathrm{evict}} + \epsilon_{\mathrm{bus}}$,
-where $C_{\mathrm{warm}} = \ZjSilWarmMpuP{}$ cycles,
-$\Delta_{\mathrm{evict}} = \ZjSilColdEvictPen{}$ cycles (worst-case cold ICACHE
-eviction upon preemption), and $\epsilon_{\mathrm{bus}} \le \ZjSilWarmMpuJit{}$
-cycles (silicon prefetch/bus noise floor)---completely avoiding the unbounded
-$O(D)$ policy-scan inflation of software reference monitors.
+\textbf{Observed Isolation-Overhead Bound vs.\ Static WCET Certification.}
+Measurement-based timing cannot substitute for static abstract-interpretation
+WCET certification (e.g., AbsInt aiT) required for ISO~26262 ASIL-D sign-off,
+because empirical sampling cannot prove the absence of unobserved bus
+interleavings. Instead, Zero-Jitter VEX supplies a sound \emph{observed
+isolation-overhead bound} built strictly from \textbf{observed maximums}
+(never medians) and parameterized by the worst-case number of mid-execution
+preemptions $k \ge 0$ (Cache-Related Preemption Delay, CRPD):
+\begin{equation}
+  O_{\mathrm{iso}}^{\mathrm{obs}}(k)
+  = C_{\mathrm{gate,max}}^{\mathrm{warm}}
+  + k \cdot \Delta_{\mathrm{evict,gate}}^{\max},
+\end{equation}
+where on physical STM32U585 silicon under zero DMA contention,
+$C_{\mathrm{gate,max}}^{\mathrm{warm}} = \ZjSilWarmGateMax{}$ cycles and
+$\Delta_{\mathrm{evict,gate}}^{\max} = C_{\mathrm{gate,max}}^{\mathrm{cold}} - C_{\mathrm{gate,min}}^{\mathrm{warm}} = \ZjSilColdGateEvictMax{}$
+cycles (for end-to-end 64\,B SHA-256, warm observed max is
+$\ZjSilWarmMpuMax{}$ cycles and single-eviction max delta is
+$\ZjSilColdShaEvictMax{}$ cycles; in ASIL-D uncached Flash mode,
+$C_{\mathrm{gate,max}}^{\mathrm{off}} = \ZjSilOffGateMax{}$ cycles with zero
+cache-state dependence). Because our hardened trampoline has a single
+straight-line CFG (Theorem~\ref{thm:gate_cfg}), static WCET tools analyze its
+exact instruction sequence without exponential path explosion.
 
 \textbf{Threats to Validity.}
 \begin{enumerate}
-  \item \emph{Indirect Function Pointers Inside Active Subsystems:} Capability
-  specialization removes dead compile-time dispatch tables across inactive
-  protocols, whereas runtime function pointers within active libraries remain
-  conservatively retained (yielding the \ZjSpecFp{} residual FPs in
-  Table~\ref{tab:ablation}) to strictly uphold zero false negatives.
-  \item \emph{Higher-Tier Zonal SoC Targets:} While our physical silicon
-  evaluation validates ARMv8-M PMSAv8 on STM32U585 Cortex-M33 (representative of
-  real-time automotive MCU islands), extending \texttt{L3-HARDWARE} benchmarks
-  to Intel MPK/PKU (\texttt{WRPKRU}) and ARMv8.5+ MTE on multi-core Linux zonal
-  SoCs with concurrent DMA/cache contention remains valuable future work.
-  \item \emph{Corpus Breadth:} Our 10-profile corpus exercises two flagship
-  embedded C libraries (Mbed~TLS~3.5.2 and lwIP~2.1.3) across 19 real NVD CVEs;
-  expanding to wolfSSL, FreeRTOS-Plus-TCP, and OpenSSL will further test
-  specialization generality across diverse C build systems.
+  \item \emph{Single-Domain Granularity \& Indirect Calls:} Capability
+  specialization removes inactive compile-time dispatch tables while retaining
+  active intra-library pointers (\ZjSpLtoFp{} conservative FPs). Multi-compartment
+  isolation across distinct untrusted libraries (e.g., separating lwIP from
+  Mbed~TLS) requires partitioning additional PMSAv8 regions or region swapping
+  on entry.
+  \item \emph{Concurrent Interrupts \& DMA Contention:} Our STM32U585
+  cold-flush regime isolates the single-preemption ICACHE-refill component
+  under zero DMA bus contention; characterizing sustained periodic timer-ISR
+  and GPDMA bus-arbitration interference on active RTOS workloads (e.g., native
+  Zephyr RTOS userspace MPU) remains important future work.
+  \item \emph{Corpus Breadth \& Build-System Automation:} Our 10-profile corpus
+  spans two flagship C libraries (Mbed~TLS~3.5.2 and lwIP~2.1.3) using compact
+  declarative manifests (\ZjManifestLoc{} directives); extending to third-party
+  Zephyr/FreeRTOS firmware apps and automated LLVM-IR specialization
+  (OCCAM-v2/TRIMMER) will further broaden generality.
 \end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
-\textbf{Software Debloating and Reachability SCA.}
+\textbf{Software Debloating, Specialization, \& Reachability SCA.}
 Piece-Wise Compilation~\cite{quach2018piecewise}, RAZOR~\cite{qian2019razor},
-and Chisel~\cite{heo2018chisel} reduce attack surface through compiler passes or
-trace-guided reduction. Unlike these works, Zero-Jitter VEX couples capability-driven
-specialization directly to OpenVEX~\cite{openvex2023} attestation, formally
-proves zero-FN reachability and specialization monotonicity in Lean~4, and
-identifies the \emph{LTO Inlining Symbol-Erasure Trap} that breaks post-link
-symbol SCA.
+Chisel~\cite{heo2018chisel}, TRIMMER~\cite{sharif2018trimmer},
+LMCAS~\cite{alhanahnah2022lmcas}, OCCAM-v2~\cite{navas2023occamv2}, and
+$\mu$Trimmer~\cite{zhang2022utrimmer} reduce code bloat through partial
+evaluation, static specialization, or binary CFG trimming. In vulnerability
+reachability SCA, Eclipse Steady~\cite{ponta2018beyond,ponta2020detection} and
+Vuln4Real~\cite{pashchenko2022vuln4real} analyze call graphs to eliminate
+false-positive dependency alerts in managed ecosystems. Zero-Jitter VEX bridges
+these worlds for bare-metal C firmware by tying compact capability
+specialization directly to signed OpenVEX~\cite{openvex2023} attestation,
+uncovering the post-\texttt{-flto} symbol-erasure trap, and closing it soundly
+via DWARF \texttt{DW\_TAG\_inlined\_subroutine} recovery.
 
-\textbf{Hardware-Assisted Embedded Isolation.}
-On server architectures, ERIM~\cite{vahldiek2019erim} and
-HFI~\cite{narayan2023hfi} utilize Intel MPK or hardware fault isolation for
-in-process sandboxing. On bare-metal ARM Cortex-M microcontrollers,
-EPOCHS~\cite{clements2017epochs}, ACES~\cite{clements2018aces},
-uXOM~\cite{kwon2019usfi}, $\mu$RAI~\cite{almakhdhub2020muarmor}, and
-Kage~\cite{du2022kage} leverage ARMv7-M/v8-M MPU privilege overlays and
-execute-only memory to enforce compartmentalization and control-flow integrity.
-Zero-Jitter VEX complements this literature by integrating hardware MPU
-sandboxing with sound compiler-in-the-loop VEX pruning, quantifying
-cross-provenance (\texttt{L2-QEMU-ICOUNT} vs.\ \texttt{L3-STM32U585-M33-PMU})
-cache-eviction jitter bounds, and proving MPU secret integrity and timing
-injectivity mechanically in Lean~4.
+\textbf{Hardware-Assisted Embedded Isolation \& Formal MPU Proofs.}
+On server CPUs, ERIM~\cite{vahldiek2019erim} and HFI~\cite{narayan2023hfi}
+provide low-overhead in-process isolation. On ARM Cortex-M microcontrollers,
+EPOXY~\cite{clements2017epoxy}, ACES~\cite{clements2018aces},
+MINION~\cite{kim2018minion}, uXOM~\cite{kwon2019usfi},
+$\mu$RAI~\cite{almakhdhub2020muarmor}, Silhouette~\cite{zhou2020silhouette},
+Kage~\cite{du2022kage}, OPEC~\cite{zhou2022opec}, D-Box~\cite{mera2022dbox},
+RT-TEE~\cite{wang2022rttee}, SHERLOC~\cite{tan2023sherloc}, and
+OP-DFI~\cite{wang2024opdfi} leverage MPU privilege overlays, TrustZone-M,
+shadow stacks, or DMA mediation for compartmentalization and CFI. In formal
+verification, Pip-MPU~\cite{dejon2023pipmpu} verifies an MPU-isolated separation
+kernel in Coq. Zero-Jitter VEX complements these systems by coupling compiler-in-the-loop
+VEX pruning with a hardened \texttt{PushStack}-safe ARMv8-M PMSAv8+\texttt{PSPLIM}
+trampoline, quantifying cross-provenance (\texttt{L2-QEMU-ICOUNT} vs.\ physical
+\texttt{L3-STM32U585-M33-PMU}) cache-eviction bounds across crypto and parser
+workloads, and mechanically proving \texttt{PushStack} containment and timing
+bounds in Lean~4.
 
 \section{Conclusion}
 Zero-Jitter VEX resolves the tension between automotive vulnerability triage
-fatigue, unsound post-LTO binary scanning, and jitter-inducing runtime
-sandboxes. Across 10 real Mbed~TLS~v3.5.2 + lwIP~2.1.3 firmware profiles and
-19 real NVD CVEs, capability-specialized pre-inlining pruning eliminates
-\ZjSpecFpElimPct\% of false positives and \ZjSpecTotalSizeRedPct\% of binary
-footprint with \ZjSpecFn{} false negatives---avoiding the \ZjLtoFnPct\%
-false-negative rate of naive post-LTO symbol scanning. For reachable kernels,
-our constant-path ARMv7-M/v8-M MPU trampoline incurs +\ZjQemuMpuShaOverheadPct\%
-instruction overhead with \ZjQemuMpuShaJitter{} jitter in QEMU and
-+\ZjSilWarmMpuOvhd\% cycle overhead (\ZjSilWarmMpuJit{}-cycle silicon noise
-floor, \ZjSilWarmJitElimThirtyTwoPct\% jitter elimination vs.\ $D=32$ software
-ACL) on physical Arduino Uno~Q STM32U585 Cortex-M33 silicon, with bounded
-+\ZjSilColdEvictPen{}-cycle cold-ICACHE eviction overhead, 3/3 live hardware
-\texttt{MemManage} fault traps, and \ZjLeanTheoremCount{} machine-checked Lean~4
-theorems.
+fatigue, unsound post-LTO binary scanning, and timing-unpredictable runtime
+sandboxes. Across 10 real Mbed~TLS~v3.5.2 + lwIP~2.1.3 firmware profiles
+cross-compiled to 32-bit ARM Cortex-M33 ELFs and 19 NVD-audited CVEs,
+capability specialization combined with DWARF \texttt{DW\_TAG\_inlined\_subroutine}
+recovery eliminates \ZjSpLtoFpElimPct\% of false positives, shrinks ARM Flash
+by \ZjSpLtoFlashRedPct\% and SRAM by \ZjSpLtoSramRedPct\%, and maintains
+\ZjSpLtoFn{} false negatives---closing the \ZjLtoFnPct\% FN rate of naive
+\texttt{-flto + nm}. For surviving reachable kernels, our hardened
+\texttt{PushStack}-safe ARMv7-M/v8-M MPU trampoline incurs +\ZjSilWarmMpuOvhd\%
+cycle overhead on 64\,B SHA-256 at the \ZjSilWarmMpuJit{}-cycle silicon noise
+floor (\ZjSilWarmJitElimThirtyTwoPct\% jitter elimination vs.\ $D=32$ software
+ACL) on physical STM32U585 Cortex-M33 silicon, quantifies parser marshaling
+trade-offs, traps 6/6 live adversarial probes with zero \texttt{HardFault}s,
+and is backed by \ZjLeanTheoremCount{} machine-checked Lean~4 theorems.
 
 \appendix
 \section*{Artifact Reproducibility Summary}
-All code, pinned submodules, Lean~4 proofs, QEMU/STM32U585 firmwares, captured
+All code, pinned submodules, Lean~4 proofs, 32-bit ARM Cortex-M33 ELF and
+native host corpus builds, QEMU/STM32U585 firmwares, captured
 \texttt{L3-STM32U585-M33-PMU} telemetry (\texttt{experiments/l3\_unoq\_m33\_results.json}),
-and automated unit/integration/formal tests are self-contained and reproducible
-via:
+and automated tests are reproducible via:
 \begin{enumerate}
-  \item \texttt{make -C corpus -j4 all \&\& python3 experiments/run\_phase1\_corpus.py}
-  \item \texttt{make -C benchmarks/qemu\_jitter all \&\& python3 experiments/run\_phase2\_qemu\_jitter.py}
-  \item \texttt{python3 experiments/run\_phase4\_unoq\_hil.py --out experiments/l3\_unoq\_m33\_results.json}
-  \item \texttt{lake -d formal build \&\& python3 -m unittest discover -s tests -v}
-  \item \texttt{python3 experiments/generate\_paper\_macros.py \&\& python3 experiments/generate\_paper\_figures.py}
+  \item \texttt{\footnotesize make -C corpus TARGET=arm-cm33 -j4 all}\\
+        \texttt{\footnotesize python3 experiments/run\_phase1\_corpus.py --target arm-cm33}
+  \item \texttt{\footnotesize make -C benchmarks/qemu\_jitter all}\\
+        \texttt{\footnotesize python3 experiments/run\_phase2\_qemu\_jitter.py}
+  \item \texttt{\footnotesize python3 experiments/run\_phase4\_unoq\_hil.py}\\
+        \texttt{\footnotesize \ \ --out experiments/l3\_unoq\_m33\_results.json}
+  \item \texttt{\footnotesize lake -d formal build \&\& python3 -m unittest discover -s tests -v}
+  \item \texttt{\footnotesize python3 experiments/generate\_paper\_macros.py}\\
+        \texttt{\footnotesize python3 experiments/generate\_paper\_figures.py}
 \end{enumerate}
 
 \bibliographystyle{IEEEtran}

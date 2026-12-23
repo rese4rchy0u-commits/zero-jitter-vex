@@ -51,10 +51,12 @@ int main(void) {
     (void)mbedtls_ssl_config_defaults(&conf, MBEDTLS_SSL_IS_SERVER,
                                       MBEDTLS_SSL_TRANSPORT_STREAM,
                                       MBEDTLS_SSL_PRESET_DEFAULT);
+    mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
     (void)mbedtls_ssl_setup(&ssl, &conf);
     (void)mbedtls_ssl_handshake(&ssl);
+    uint32_t verify_flags = mbedtls_ssl_get_verify_result(&ssl);
 
-    printf("p9_diag_gateway_full ready=1\n");
+    printf("p9_diag_gateway_full ready=1 verify=0x%x\n", (unsigned)verify_flags);
     mbedtls_ssl_free(&ssl);
     mbedtls_ssl_config_free(&conf);
     return 0;

@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0",
-  "corpus_name": "zero-jitter-vex-phase1-real-embedded-corpus",
+  "schema_version": "2.0",
+  "corpus_name": "zero-jitter-vex-audited-embedded-corpus",
   "libraries": [
     {
       "name": "mbedtls",
@@ -54,7 +54,7 @@
     {
       "id": "p5_zonal_eth_static",
       "source": "corpus/apps/p5_zonal_eth_static.c",
-      "role": "Static-IP Zonal Ethernet ECU (lwIP IPv4/IPv6 static netif, no DHCP/DNS/apps)"
+      "role": "Static-IP Zonal Ethernet ECU (lwIP IPv4/IPv6 static netif, TCP/IP core)"
     },
     {
       "id": "p6_zonal_dhcp_dns",
@@ -74,22 +74,25 @@
     {
       "id": "p9_diag_gateway_full",
       "source": "corpus/apps/p9_diag_gateway_full.c",
-      "role": "Zonal Diagnostic Gateway (MbedTLS TLS server + lwIP SNMP + mDNS)"
+      "role": "Zonal Diagnostic Gateway (MbedTLS TLS 1.3 server + lwIP SNMP + mDNS)"
     }
   ],
-  "ground_truth_methodology": "Independent source-level functional call-chain reachability from main() in each corpus/apps/*.c profile (decoupled from linker --gc-sections / -dead_strip output). Conservative retention of statically referenced dispatch targets (e.g., PSA driver tables, TLS client/server dispatch, lwIP timer arrays) is scored honestly as residual false positive rather than folded into ground truth.",
+  "ground_truth_methodology": "Strict source-level call-chain reachability from main() in each corpus/apps/*.c profile (strictly aligned with Theorem 1 Reachable(G, E, s), decoupled from linker GC output). Every CVE is audited against official NVD/upstream advisories and source-verified to affect the pinned MbedTLS v3.5.2 or lwIP 2.1.3 commit. Library-internal helpers genuinely reached along active call chains (e.g., mbedtls_mpi_gcd via ECDSA modular arithmetic in p1) are consistently labeled affected.",
   "cves": [
     {
       "cve_id": "CVE-2024-30166",
       "library": "mbedtls",
-      "cwe": "CWE-120",
+      "affected_versions": "3.3.0-3.5.2 (fixed 3.6.0)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-30166",
+      "cwe": "CWE-121",
       "source_file": "third_party/mbedtls/library/ssl_tls13_server.c",
       "vulnerable_function": "mbedtls_ssl_tls13_handshake_server_step",
       "tracked_symbols": [
         "mbedtls_ssl_tls13_handshake_server_step"
       ],
       "symbol_resolution": "direct",
-      "summary": "TLS 1.3 server ClientHello parsing vulnerability in MbedTLS 3.5.2.",
+      "summary": "Stack buffer over-read (<256B) parsing TLS 1.3 ClientHello in MbedTLS 3.3.0-3.5.2.",
       "affected_profiles": [
         "p9_diag_gateway_full"
       ]
@@ -97,14 +100,17 @@
     {
       "cve_id": "CVE-2024-28755",
       "library": "mbedtls",
-      "cwe": "CWE-416",
+      "affected_versions": "3.5.0-3.5.2 (fixed 3.6.0)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-28755",
+      "cwe": "CWE-326",
       "source_file": "third_party/mbedtls/library/ssl_tls.c",
       "vulnerable_function": "mbedtls_ssl_session_reset",
       "tracked_symbols": [
         "mbedtls_ssl_session_reset"
       ],
       "symbol_resolution": "direct",
-      "summary": "TLS session state handling defect in mbedtls_ssl_session_reset.",
+      "summary": "mbedtls_ssl_session_reset fails to restore max TLS version, enabling TLS 1.3-to-1.2 downgrade.",
       "affected_profiles": [
         "p8_ota_tls_client"
       ]
@@ -112,14 +118,17 @@
     {
       "cve_id": "CVE-2024-28836",
       "library": "mbedtls",
-      "cwe": "CWE-295",
+      "affected_versions": "3.5.0-3.5.2 (fixed 3.6.0)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-28836",
+      "cwe": "CWE-835",
       "source_file": "third_party/mbedtls/library/ssl_tls12_server.c",
       "vulnerable_function": "mbedtls_ssl_handshake_server_step",
       "tracked_symbols": [
         "mbedtls_ssl_handshake_server_step"
       ],
       "symbol_resolution": "direct",
-      "summary": "TLS 1.2 server handshake step vulnerability in MbedTLS 3.5.2.",
+      "summary": "Server-side TLS version fallback infinite loop DoS when TLS 1.2 is disabled.",
       "affected_profiles": [
         "p9_diag_gateway_full"
       ]
@@ -127,7 +136,10 @@
     {
       "cve_id": "CVE-2024-28960",
       "library": "mbedtls",
-      "cwe": "CWE-125",
+      "affected_versions": "3.x < 3.6.0 (fixed 3.6.0)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-28960",
+      "cwe": "CWE-284",
       "source_file": "third_party/mbedtls/library/psa_crypto.c",
       "vulnerable_function": "psa_import_key",
       "tracked_symbols": [
@@ -135,7 +147,7 @@
         "psa_sign_hash"
       ],
       "symbol_resolution": "direct",
-      "summary": "PSA Crypto key import / signing buffer handling defect in MbedTLS 3.5.2.",
+      "summary": "PSA Crypto API mishandling of shared buffers across split protection domains.",
       "affected_profiles": [
         "p1_ecu_can_secoc",
         "p8_ota_tls_client",
@@ -145,6 +157,9 @@
     {
       "cve_id": "CVE-2024-45159",
       "library": "mbedtls",
+      "affected_versions": "3.2.0-3.6.0 (fixed 3.6.1)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-45159",
       "cwe": "CWE-295",
       "source_file": "third_party/mbedtls/library/ssl_tls.c",
       "vulnerable_function": "mbedtls_ssl_get_verify_result",
@@ -152,14 +167,18 @@
         "mbedtls_ssl_get_verify_result"
       ],
       "symbol_resolution": "direct",
-      "summary": "TLS certificate verification result retrieval defect in MbedTLS 3.5.2.",
+      "summary": "TLS 1.3 server with MBEDTLS_SSL_VERIFY_OPTIONAL reports invalid client cert verification result.",
       "affected_profiles": [
-        "p8_ota_tls_client"
+        "p8_ota_tls_client",
+        "p9_diag_gateway_full"
       ]
     },
     {
       "cve_id": "CVE-2024-49195",
       "library": "mbedtls",
+      "affected_versions": "3.5.0-3.6.1 (fixed 3.6.2)",
+      "disclosure_year": 2024,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2024-49195",
       "cwe": "CWE-787",
       "source_file": "third_party/mbedtls/library/pkwrite.c",
       "vulnerable_function": "mbedtls_pk_write_key_der",
@@ -168,7 +187,7 @@
         "mbedtls_pk_write_key_pem"
       ],
       "symbol_resolution": "direct",
-      "summary": "Buffer handling defect when serializing private keys via pkwrite in MbedTLS 3.5.2.",
+      "summary": "Buffer underrun when writing opaque key pairs into an undersized buffer via pkwrite.",
       "affected_profiles": [
         "p4_ecu_x509_csr_prov"
       ]
@@ -176,14 +195,17 @@
     {
       "cve_id": "CVE-2025-27809",
       "library": "mbedtls",
-      "cwe": "CWE-416",
+      "affected_versions": "<= 3.6.2 (fixed 3.6.3)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27809",
+      "cwe": "CWE-1188",
       "source_file": "third_party/mbedtls/library/ssl_tls.c",
       "vulnerable_function": "mbedtls_ssl_set_hostname",
       "tracked_symbols": [
         "mbedtls_ssl_set_hostname"
       ],
       "symbol_resolution": "direct",
-      "summary": "Use-after-free / state corruption when resetting TLS SNI hostname in MbedTLS 3.5.2.",
+      "summary": "Insecure default accepts any CA-trusted cert when hostname verification is omitted.",
       "affected_profiles": [
         "p8_ota_tls_client"
       ]
@@ -191,14 +213,17 @@
     {
       "cve_id": "CVE-2025-27810",
       "library": "mbedtls",
-      "cwe": "CWE-20",
+      "affected_versions": "< 3.6.3 (fixed 3.6.3)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-27810",
+      "cwe": "CWE-908",
       "source_file": "third_party/mbedtls/library/ssl_tls.c",
       "vulnerable_function": "mbedtls_ssl_handshake",
       "tracked_symbols": [
         "mbedtls_ssl_handshake"
       ],
       "symbol_resolution": "direct",
-      "summary": "TLS handshake state machine defect in mbedtls_ssl_handshake.",
+      "summary": "Use of uninitialized stack memory composing TLS Finished message on crypto/alloc error.",
       "affected_profiles": [
         "p8_ota_tls_client",
         "p9_diag_gateway_full"
@@ -207,6 +232,9 @@
     {
       "cve_id": "CVE-2025-47917",
       "library": "mbedtls",
+      "affected_versions": "<= 3.6.3 (fixed 3.6.4)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-47917",
       "cwe": "CWE-416",
       "source_file": "third_party/mbedtls/library/x509_create.c",
       "vulnerable_function": "mbedtls_x509_string_to_names",
@@ -214,7 +242,7 @@
         "mbedtls_x509_string_to_names"
       ],
       "symbol_resolution": "direct",
-      "summary": "Use-after-free in mbedtls_x509_string_to_names when parsing X.509 distinguished names.",
+      "summary": "Use-after-free / double-free via unexpected head list free in mbedtls_x509_string_to_names.",
       "affected_profiles": [
         "p4_ecu_x509_csr_prov"
       ]
@@ -222,14 +250,17 @@
     {
       "cve_id": "CVE-2025-48965",
       "library": "mbedtls",
-      "cwe": "CWE-416",
+      "affected_versions": "< 3.6.4 (fixed 3.6.4)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-48965",
+      "cwe": "CWE-476",
       "source_file": "third_party/mbedtls/library/asn1write.c",
       "vulnerable_function": "mbedtls_asn1_store_named_data",
       "tracked_symbols": [
         "mbedtls_asn1_store_named_data"
       ],
       "symbol_resolution": "direct",
-      "summary": "Memory safety defect in mbedtls_asn1_store_named_data during ASN.1 list updates.",
+      "summary": "NULL pointer dereference in mbedtls_asn1_store_named_data when val.p is NULL with val.len > 0.",
       "affected_profiles": [
         "p4_ecu_x509_csr_prov"
       ]
@@ -237,7 +268,10 @@
     {
       "cve_id": "CVE-2025-54764",
       "library": "mbedtls",
-      "cwe": "CWE-208",
+      "affected_versions": "< 3.6.5 (fixed 3.6.5)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-54764",
+      "cwe": "CWE-385",
       "source_file": "third_party/mbedtls/library/bignum.c",
       "vulnerable_function": "mbedtls_mpi_gcd",
       "tracked_symbols": [
@@ -245,24 +279,29 @@
         "mbedtls_rsa_complete"
       ],
       "symbol_resolution": "direct",
-      "summary": "Timing side-channel / RSA completion weakness in mbedtls_mpi_gcd and mbedtls_rsa_complete.",
+      "summary": "Local timing side-channel in mbedtls_mpi_gcd / mbedtls_mpi_mod_inv (reached by RSA and ECDSA modular arithmetic).",
       "affected_profiles": [
+        "p1_ecu_can_secoc",
         "p2_ecu_boot_rsa_verify",
         "p8_ota_tls_client",
         "p9_diag_gateway_full"
       ]
     },
     {
-      "cve_id": "CVE-2025-49087",
+      "cve_id": "CVE-2025-59438",
       "library": "mbedtls",
-      "cwe": "CWE-203",
+      "affected_versions": "<= 3.6.4 (fixed 3.6.5)",
+      "disclosure_year": 2025,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2025-59438",
+      "cwe": "CWE-208",
       "source_file": "third_party/mbedtls/library/cipher.c",
       "vulnerable_function": "mbedtls_cipher_finish",
       "tracked_symbols": [
-        "mbedtls_cipher_finish"
+        "mbedtls_cipher_finish",
+        "mbedtls_cipher_crypt"
       ],
       "symbol_resolution": "direct",
-      "summary": "Padding oracle / block cipher finalization defect in mbedtls_cipher_finish.",
+      "summary": "CBC-PKCS7 padding oracle through timing discrepancy in cipher error reporting (MbedTLS Advisory 2025-10).",
       "affected_profiles": [
         "p3_ecu_cipher_storage",
         "p8_ota_tls_client",
@@ -270,17 +309,20 @@
       ]
     },
     {
-      "cve_id": "CVE-2020-22283",
+      "cve_id": "CVE-2026-147166",
       "library": "lwip",
-      "cwe": "CWE-125",
-      "source_file": "third_party/lwip/src/core/ipv6/icmp6.c",
-      "vulnerable_function": "icmp6_send_response_with_addrs_and_netif",
+      "affected_versions": "<= 2.2.1 (fixed upstream)",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-147166",
+      "cwe": "CWE-191",
+      "source_file": "third_party/lwip/src/core/tcp_in.c",
+      "vulnerable_function": "tcp_receive",
       "tracked_symbols": [
-        "icmp6_send_response_with_addrs_and_netif",
-        "icmp6_input"
+        "tcp_receive",
+        "tcp_input"
       ],
       "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "Heap buffer over-read in lwIP ICMPv6 error response construction.",
+      "summary": "Integer underflow of rcv_wnd when merging untrimmed out-of-order TCP segments in tcp_receive (lwIP <= 2.2.1).",
       "affected_profiles": [
         "p5_zonal_eth_static",
         "p6_zonal_dhcp_dns",
@@ -290,7 +332,10 @@
     {
       "cve_id": "CVE-2026-8836",
       "library": "lwip",
-      "cwe": "CWE-125",
+      "affected_versions": "<= 2.2.1 (includes 2.1.0-2.1.3)",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-8836",
+      "cwe": "CWE-121",
       "source_file": "third_party/lwip/src/apps/snmp/snmp_msg.c",
       "vulnerable_function": "snmp_parse_inbound_frame",
       "tracked_symbols": [
@@ -299,7 +344,7 @@
         "snmp_init"
       ],
       "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "Inbound SNMP frame parsing out-of-bounds read in lwIP 2.1.3.",
+      "summary": "Stack buffer overflow in inbound SNMPv3 auth parameter parsing (commented-out bounds check in snmp_msg.c).",
       "affected_profiles": [
         "p9_diag_gateway_full"
       ]
@@ -307,7 +352,10 @@
     {
       "cve_id": "CVE-2026-119053",
       "library": "lwip",
-      "cwe": "CWE-787",
+      "affected_versions": "2.0.0-2.2.1",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-119053",
+      "cwe": "CWE-125",
       "source_file": "third_party/lwip/src/apps/snmp/snmp_pbuf_stream.c",
       "vulnerable_function": "snmp_pbuf_stream_writeto",
       "tracked_symbols": [
@@ -315,24 +363,7 @@
         "snmp_pbuf_stream_init"
       ],
       "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "SNMP pbuf stream write bounds defect in lwIP 2.1.3.",
-      "affected_profiles": [
-        "p9_diag_gateway_full"
-      ]
-    },
-    {
-      "cve_id": "CVE-2026-112062",
-      "library": "lwip",
-      "cwe": "CWE-125",
-      "source_file": "third_party/lwip/src/apps/mdns/mdns.c",
-      "vulnerable_function": "mdns_handle_response",
-      "tracked_symbols": [
-        "mdns_handle_response",
-        "mdns_recv",
-        "mdns_resp_init"
-      ],
-      "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "mDNS response packet parsing defect in lwIP 2.1.3.",
+      "summary": "Out-of-bounds read in snmp_pbuf_stream_writeto due to missing target_offset subtraction in chunk_len.",
       "affected_profiles": [
         "p9_diag_gateway_full"
       ]
@@ -340,15 +371,39 @@
     {
       "cve_id": "CVE-2026-87121",
       "library": "lwip",
-      "cwe": "CWE-476",
+      "affected_versions": "2.0.1-2.2.1",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-87121",
+      "cwe": "CWE-787",
       "source_file": "third_party/lwip/src/apps/mqtt/mqtt.c",
-      "vulnerable_function": "mqtt_client_connect",
+      "vulnerable_function": "mqtt_parse_incoming",
       "tracked_symbols": [
-        "mqtt_client_connect",
-        "mqtt_client_new"
+        "mqtt_parse_incoming",
+        "mqtt_tcp_recv_cb",
+        "mqtt_client_connect"
       ],
-      "symbol_resolution": "direct",
-      "summary": "MQTT client connection handling defect in lwIP 2.1.3.",
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "Out-of-bounds write in incoming MQTT fixed-header parsing (mqtt_parse_incoming).",
+      "affected_profiles": [
+        "p7_telematics_mqtt"
+      ]
+    },
+    {
+      "cve_id": "CVE-2026-148995",
+      "library": "lwip",
+      "affected_versions": "2.1.0-2.2.1",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-148995",
+      "cwe": "CWE-416",
+      "source_file": "third_party/lwip/src/apps/mqtt/mqtt.c",
+      "vulnerable_function": "mqtt_tcp_sent_cb",
+      "tracked_symbols": [
+        "mqtt_tcp_sent_cb",
+        "mqtt_request_time_elapsed",
+        "mqtt_cyclic_timer"
+      ],
+      "symbol_resolution": "direct_or_inlined_caller",
+      "summary": "Heap use-after-free in lwIP MQTT client callbacks when application frees client inside request callback.",
       "affected_profiles": [
         "p7_telematics_mqtt"
       ]
@@ -356,6 +411,9 @@
     {
       "cve_id": "CVE-2026-133944",
       "library": "lwip",
+      "affected_versions": "1.3.0-2.2.1",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-133944",
       "cwe": "CWE-125",
       "source_file": "third_party/lwip/src/core/dns.c",
       "vulnerable_function": "dns_compare_name",
@@ -365,27 +423,27 @@
         "dns_gethostbyname"
       ],
       "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "DNS name comparison bounds defect in lwIP 2.1.3.",
+      "summary": "Out-of-bounds read in dns_compare_name advancing query pointer past NUL terminator.",
       "affected_profiles": [
         "p6_zonal_dhcp_dns",
         "p7_telematics_mqtt"
       ]
     },
     {
-      "cve_id": "CVE-2026-147165",
+      "cve_id": "CVE-2026-91018",
       "library": "lwip",
-      "cwe": "CWE-125",
-      "source_file": "third_party/lwip/src/core/ipv4/dhcp.c",
-      "vulnerable_function": "dhcp_recv",
+      "affected_versions": "2.0.1-2.2.1",
+      "disclosure_year": 2026,
+      "advisory_url": "https://nvd.nist.gov/vuln/detail/CVE-2026-91018",
+      "cwe": "CWE-415",
+      "source_file": "third_party/lwip/src/netif/lowpan6.c",
+      "vulnerable_function": "lowpan6_input",
       "tracked_symbols": [
-        "dhcp_recv",
-        "dhcp_start"
+        "lowpan6_input"
       ],
-      "symbol_resolution": "direct_or_inlined_caller",
-      "summary": "DHCP option parsing defect in lwIP 2.1.3.",
-      "affected_profiles": [
-        "p6_zonal_dhcp_dns"
-      ]
+      "symbol_resolution": "direct",
+      "summary": "Double-free on 6LoWPAN FRAG1 decompression failure in lowpan6_input (unreachable negative control).",
+      "affected_profiles": []
     }
   ]
 }

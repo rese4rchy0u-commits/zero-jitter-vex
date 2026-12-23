@@ -14,14 +14,37 @@ SOUNDNESS_LEAN = FORMAL_DIR / "ZeroJitterVex" / "Soundness.lean"
 HAS_LAKE = shutil.which("lake") is not None
 
 THEOREMS = (
+    # Section 1: Call-graph reachability & VEX soundness
+    "ZeroJitterVex.validTrace_mem_reachable",
     "ZeroJitterVex.vex_not_affected_zero_fn",
+    # Section 2: Profile-capability specialization monotonicity
+    "ZeroJitterVex.specialization_preserves_active_reachability",
     "ZeroJitterVex.specialization_no_false_negatives",
+    # Section 3: ARMv7-M unprivileged MPU isolation
     "ZeroJitterVex.mpu_blocks_unpriv_secret_data",
     "ZeroJitterVex.mpu_blocks_unpriv_mmio_data",
     "ZeroJitterVex.mpu_blocks_unpriv_nx_exec",
     "ZeroJitterVex.mpu_unpriv_any_step_preserves_secret",
+    # Section 3b: ARMv7-M/v8-M privileged hardware PushStack + PSPLIM + PRIVDEFENA
+    "ZeroJitterVex.privWriteAllowed_hardened_iff",
+    "ZeroJitterVex.frameWriteAllowed_hardened_bounds",
+    "ZeroJitterVex.naive_pushstack_vulnerable_witness",
+    "ZeroJitterVex.psplim_without_privdefena_off_vulnerable_witness",
+    "ZeroJitterVex.hardened_pushstack_preserves_trusted_state",
+    # Section 4 & 4b: Constant-path gate CFG (FixedPathGate) & zero-jitter
+    "ZeroJitterVex.listMin_const",
+    "ZeroJitterVex.listMax_const",
     "ZeroJitterVex.all_eq_implies_zero_jitter",
+    "ZeroJitterVex.stepStraightLine_retiredInsns",
+    "ZeroJitterVex.execStraightLine_retiredInsns",
+    "ZeroJitterVex.fixed_gate_constant_cost",
+    "ZeroJitterVex.fixed_gate_zero_jitter",
+    # Section 5: QEMU -icount shift=6 absolute injectivity & delta phase-ambiguity bounds
+    "ZeroJitterVex.icount_shift6_strict_mono",
     "ZeroJitterVex.icount_shift6_injective",
+    "ZeroJitterVex.icount_shift6_delta_aligned_injective",
+    "ZeroJitterVex.icount_shift6_delta_unaligned_bound",
+    "ZeroJitterVex.icount_shift6_unaligned_collision_example",
 )
 
 ALLOWED_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}

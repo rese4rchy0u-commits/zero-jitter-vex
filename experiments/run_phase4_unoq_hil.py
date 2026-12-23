@@ -26,11 +26,13 @@ def print_report(report: dict) -> None:
     print(
         f"Board: {report['board']}\n"
         f"CPUID: {hw['cpuid']} | MPU: {hw['mpu_architecture']} ({hw['mpu_dregions']} regions) "
-        f"| Flash WS: {hw['flash_wait_states']} (ACR={hw['flash_acr']}) | ICACHE_CR: {hw['icache_cr_warm']}"
+        f"| SYSCLK: {hw['active_sysclk_hz']} Hz | Flash WS: {hw['flash_wait_states']} (ACR={hw['flash_acr']}) "
+        f"| ABI: {hw['float_abi']} (CPACR={hw['cpacr']}) | ICACHE_CR: {hw['icache_cr_warm']}"
     )
     print(
-        f"Checks: digest_ok={chk['digest_ok']} | svc_count={chk['svc_count']} "
-        f"| memmanage_traps={chk['memmanage_count']}"
+        f"Checks: digest_ok={chk['digest_ok']} asn1_ok={chk['asn1_ok']} dns_ok={chk['dns_ok']} "
+        f"| svc_count={chk['svc_count']} | faults={chk['fault_count']} "
+        f"(MM={chk['memmanage_count']}, BF={chk['busfault_count']}, UF={chk['usagefault_count']}, HF={chk['hardfault_count']})"
     )
 
     for rname, arms in report["regimes"].items():
@@ -53,12 +55,23 @@ def print_report(report: dict) -> None:
                 f"{st['icache_hit_rate_pct']:5.1f}%"
             )
 
-    print("\n=== Hardware ARMv8-M PMSAv8 MemManage Probes ===")
+    print("\n=== Hardware ARMv8-M PMSAv8 + PSPLIM Containment Probes (A1-A5) ===")
     for p in report["probes"]:
-        extra = f" mmfar={p['mmfar']}" if p.get("mmfar") else ""
+        pid = p.get("probe_id", "?")
+        extra = ""
+        if p.get("mmfar"):
+            extra += f" mmfar={p['mmfar']}"
+        if p.get("bfar"):
+            extra += f" bfar={p['bfar']}"
         if p.get("secret_intact") is not None:
             extra += f" secret_intact={p['secret_intact']}"
-        print(f"  {p['name']:24s}: trapped={p['trapped']} cfsr={p['cfsr']}{extra}")
+        if p.get("retpc_intact") is not None:
+            extra += f" retpc_intact={p['retpc_intact']}"
+        if p.get("mmio_intact") is not None:
+            extra += f" mmio_intact={p['mmio_intact']}"
+        if p.get("mpu_intact") is not None:
+            extra += f" mpu_intact={p['mpu_intact']}"
+        print(f"  [{pid:3s}] {p['name']:24s}: trapped={p['trapped']} cfsr={p['cfsr']}{extra}")
 
     s = report["summary"]
     print(
@@ -66,6 +79,12 @@ def print_report(report: dict) -> None:
         f"(jitter={s['warm_mpu_gate_jitter_cycles']}), MPU+SHA256={s['warm_mpu_sha256_p50_cycles']} cyc "
         f"({s['warm_mpu_sha256_overhead_pct']:+.2f}%, jitter={s['warm_mpu_sha256_jitter_cycles']} cyc; "
         f"{s['warm_jitter_elimination_vs_sw_d32_pct']:.1f}% jitter elimination vs SW D=32)."
+    )
+    print(
+        f"Baselines & Stage-1 Parsers (Warm): SW O(1) bitmask={s['warm_sw_o1_bitmask_p50_cycles']} cyc "
+        f"({s['warm_sw_o1_bitmask_overhead_pct']:+.2f}%, jitter={s['warm_sw_o1_bitmask_jitter_cycles']}), "
+        f"MPU+ASN1={s['warm_mpu_asn1_p50_cycles']} cyc ({s['warm_mpu_asn1_overhead_pct']:+.2f}%, jitter={s['warm_mpu_asn1_jitter_cycles']}), "
+        f"MPU+DNS={s['warm_mpu_dns_p50_cycles']} cyc ({s['warm_mpu_dns_overhead_pct']:+.2f}%, jitter={s['warm_mpu_dns_jitter_cycles']})."
     )
     print(
         f"Microarchitectural bounds: Cold ICACHE eviction penalty = +{s['cold_cache_eviction_penalty_cycles']} cyc "

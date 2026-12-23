@@ -53,13 +53,15 @@ def main() -> int:
     )
     print(
         f"QEMU: {report['qemu_version']} | Board: {report['meta'].get('board')} "
+        f"| ABI: {report['meta'].get('float_abi', 'soft')} (FPU={report['meta'].get('fpu', 'none')}) "
         f"| MPU DREGIONs: {report['meta'].get('mpu_dregions')} "
         f"| ELF: {report['elf_size_bytes']} B"
     )
+    chk = report["checks"]
     print(
-        f"Checks: digest_ok={report['checks']['digest_ok']} "
-        f"| svc_count={report['checks']['svc_count']} "
-        f"| memmanage_traps={report['checks']['memmanage_count']}"
+        f"Checks: digest_ok={chk['digest_ok']} asn1_ok={chk['asn1_ok']} dns_ok={chk['dns_ok']} "
+        f"| svc_count={chk['svc_count']} | faults={chk['fault_count']} "
+        f"(MM={chk['memmanage_count']}, BF={chk['busfault_count']}, UF={chk['usagefault_count']}, HF={chk['hardfault_count']})"
     )
 
     print(
@@ -80,21 +82,33 @@ def main() -> int:
             f"{st['jitter_insns']:8.1f} {ovhd:>7s}"
         )
 
-    print("\n=== Hardware MemManage Fault Probes (ARMv7-M MPU) ===")
+    print("\n=== Hardware Containment Probes A1-A5 (Hardened ARMv7-M MPU) ===")
     for p in report["probes"]:
-        extra = f" mmfar={p['mmfar']}" if p.get("mmfar") else ""
+        pid = p.get("probe_id", "?")
+        extra = ""
+        if p.get("mmfar"):
+            extra += f" mmfar={p['mmfar']}"
+        if p.get("bfar"):
+            extra += f" bfar={p['bfar']}"
         if p.get("secret_intact") is not None:
             extra += f" secret_intact={p['secret_intact']}"
+        if p.get("retpc_intact") is not None:
+            extra += f" retpc_intact={p['retpc_intact']}"
+        if p.get("mmio_intact") is not None:
+            extra += f" mmio_intact={p['mmio_intact']}"
+        if p.get("mpu_intact") is not None:
+            extra += f" mpu_intact={p['mpu_intact']}"
         print(
-            f"  {p['name']:24s}: trapped={p['trapped']} cfsr={p['cfsr']}{extra}"
+            f"  [{pid:3s}] {p['name']:24s}: trapped={p['trapped']} cfsr={p['cfsr']}{extra}"
         )
 
     s = report["summary"]
     print(
-        f"\nSummary: MPU round-trip gate = {s['mpu_gate_ticks']} ticks (~{s['mpu_gate_insns']:.1f} insns), "
-        f"MPU+SHA256 overhead = {s['mpu_sha256_overhead_pct']:+.2f}%, "
-        f"MPU jitter = {s['mpu_sha256_jitter_ticks']} ticks "
-        f"({s['jitter_elimination_vs_sw_d32_pct']:.1f}% jitter elimination vs SW policy D=32)."
+        f"\nSummary: MPU round-trip gate = {s['mpu_gate_ticks']} ticks (~{s['mpu_gate_insns']:.1f} insns, jitter={s['mpu_gate_jitter_ticks']}), "
+        f"MPU+SHA256 overhead = {s['mpu_sha256_overhead_pct']:+.2f}% (jitter={s['mpu_sha256_jitter_ticks']}), "
+        f"SW O(1) bitmask overhead = {s['sw_o1_bitmask_overhead_pct']:+.2f}% (jitter={s['sw_o1_bitmask_jitter_ticks']}), "
+        f"MPU+ASN1 (with 64B copy) = {s['mpu_asn1_overhead_pct']:+.2f}% (jitter={s['mpu_asn1_jitter_ticks']}), "
+        f"MPU+DNS (with 64B copy) = {s['mpu_dns_overhead_pct']:+.2f}% (jitter={s['mpu_dns_jitter_ticks']})."
     )
 
     if args.out is not None:
@@ -126,11 +140,15 @@ def main() -> int:
             f"\\newcommand{{\\ZjQemuMpuGateJitterTicks}}{{{s['mpu_gate_jitter_ticks']}}}",
             f"\\newcommand{{\\ZjQemuMpuShaOverheadPct}}{{{s['mpu_sha256_overhead_pct']}}}",
             f"\\newcommand{{\\ZjQemuMpuShaJitterTicks}}{{{s['mpu_sha256_jitter_ticks']}}}",
+            f"\\newcommand{{\\ZjQemuSwOOneOverheadPct}}{{{s['sw_o1_bitmask_overhead_pct']}}}",
+            f"\\newcommand{{\\ZjQemuSwOOneJitterTicks}}{{{s['sw_o1_bitmask_jitter_ticks']}}}",
             f"\\newcommand{{\\ZjQemuSwDFourJitterInsns}}{{{arms['baseline_sw_policy_d4']['jitter_insns']}}}",
             f"\\newcommand{{\\ZjQemuSwDSixteenJitterInsns}}{{{arms['baseline_sw_policy_d16']['jitter_insns']}}}",
             f"\\newcommand{{\\ZjQemuSwDThirtyTwoJitterInsns}}{{{arms['baseline_sw_policy']['jitter_insns']}}}",
             f"\\newcommand{{\\ZjQemuSwDSixtyFourJitterInsns}}{{{arms['baseline_sw_policy_d64']['jitter_insns']}}}",
             f"\\newcommand{{\\ZjQemuJitterEliminationPct}}{{{s['jitter_elimination_vs_sw_d32_pct']}}}",
+            f"\\newcommand{{\\ZjQemuMpuAsnOneOverheadPct}}{{{s['mpu_asn1_overhead_pct']}}}",
+            f"\\newcommand{{\\ZjQemuMpuDnsOverheadPct}}{{{s['mpu_dns_overhead_pct']}}}",
             f"\\newcommand{{\\ZjQemuProbesTrapped}}{{{s['probe_count']}}}",
             "",
         ]

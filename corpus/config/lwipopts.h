@@ -19,7 +19,11 @@
 
 #define NO_SYS                          1
 #define SYS_LIGHTWEIGHT_PROT            0
+#if defined(__ARM_EABI__)
+#define LWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS 0
+#else
 #define LWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS 1
+#endif
 #define LWIP_SOCKET                     0
 #define LWIP_NETCONN                    0
 
