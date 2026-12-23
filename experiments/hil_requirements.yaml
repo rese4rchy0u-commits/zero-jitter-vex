@@ -1,0 +1,16 @@
+schema_version: 1
+slug: zero-jitter-vex
+hardware_target: docker-x86-arm64
+hil_mode: optional_silicon_extension
+required_checks:
+- ssh_host
+- arm_none_eabi_gcc
+- arm_none_eabi_size
+optional_checks:
+- teensy_flasher
+- udev_teensy_rules
+- dialout_group
+- teensy41_usb
+- firmware_source
+notes: Primary call-graph pruning & ARM Cortex-M3 QEMU icount MPU jitter runs in Docker;
+  Teensy 4.1 is optional for L3 silicon MPU confirmation.
