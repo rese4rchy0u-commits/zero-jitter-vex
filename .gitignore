@@ -14,6 +14,7 @@ raw_samples.csv
 detection_samples.csv
 audit_verdict.json
 paper/build/
+formal/.lake/
 *.aux
 *.log
 *.out

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Phase 1 real-library corpus evaluation (MbedTLS v3.5.2 + lwIP 2.1.3)."""
+"""Run Phase 1 + Phase 3 real-library 5-arm corpus evaluation (MbedTLS v3.5.2 + lwIP 2.1.3)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from src.corpus_analyzer import evaluate_corpus
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Evaluate Zero-Jitter VEX on real MbedTLS v3.5.2 + lwIP 2.1.3 binaries."
+        description="Evaluate Zero-Jitter VEX 5-arm ablation on MbedTLS v3.5.2 + lwIP 2.1.3."
     )
     parser.add_argument(
         "--out",
@@ -31,44 +31,51 @@ def main() -> int:
     agg = report["aggregate"]
 
     print(
-        f"=== Phase 1 Real Corpus Evaluation ({report['platform']}/{report['machine']}) ==="
+        f"=== Phase 1+3 Real Corpus 5-Arm Evaluation ({report['platform']}/{report['machine']}) ==="
     )
     print(
         f"Profiles: {report['profile_count']} | Real NVD CVEs: {report['cve_count']} "
-        f"| Total (profile, CVE) pairs: {agg['treatment']['total_pairs']}"
+        f"| Pairs: {agg['treatment']['total_pairs']} "
+        f"(GT affected={report['ground_truth_affected_pairs']}, unaffected={report['ground_truth_unaffected_pairs']})"
     )
     print(
-        f"\n{'Profile':24s} {'GT':>3s} {'SBOM':>5s} {'SOTA':>5s} {'Treat':>5s} "
-        f"{'Delta':>5s} {'FN':>3s} {'Base(KB)':>9s} {'Prun(KB)':>9s} {'SizeRed':>8s}"
+        f"\n{'Profile':24s} {'GT':>3s} {'SOTA':>5s} {'GC':>4s} {'LTO(FN)':>8s} "
+        f"{'Spec':>5s} {'Base(KB)':>9s} {'Spec(KB)':>9s} {'SizeRed':>8s}"
     )
     print("-" * 86)
     for ev in report["profiles"]:
         gt_n = len(ev["ground_truth_affected"])
-        sbom_n = len(ev["baseline_sbom"]["flagged_cves"])
         sota_n = len(ev["baseline_sota"]["flagged_cves"])
-        treat_n = len(ev["treatment"]["flagged_cves"])
-        delta_n = len(ev["newly_pruned_vs_sota"])
-        fn_n = ev["treatment"]["fn_count"]
+        gc_n = len(ev["treatment"]["flagged_cves"])
+        lto_n = len(ev["ablation_lto_naive_nm"]["flagged_cves"])
+        lto_fn = ev["ablation_lto_naive_nm"]["fn_count"]
+        spec_n = len(ev["treatment_specialized"]["flagged_cves"])
         print(
-            f"{ev['profile_id']:24s} {gt_n:3d} {sbom_n:5d} {sota_n:5d} {treat_n:5d} "
-            f"{delta_n:+5d} {fn_n:3d} {ev['baseline_bytes']/1024:9.1f} "
-            f"{ev['pruned_bytes']/1024:9.1f} {ev['size_reduction_pct']:7.1f}%"
+            f"{ev['profile_id']:24s} {gt_n:3d} {sota_n:5d} {gc_n:4d} "
+            f"{lto_n:3d}({lto_fn:2d}) {spec_n:5d} {ev['baseline_bytes']/1024:9.1f} "
+            f"{ev['specialized_bytes']/1024:9.1f} {ev['specialized_size_reduction_pct']:7.1f}%"
         )
 
-    print("\n=== Aggregate Summary ===")
-    for name in ("baseline_sbom", "baseline_sota", "treatment"):
+    print("\n=== Aggregate 5-Arm Ablation Summary ===")
+    for name in (
+        "baseline_sbom",
+        "baseline_sota",
+        "treatment",
+        "ablation_lto_naive_nm",
+        "treatment_specialized",
+    ):
         m = agg[name]
         print(
-            f"  {name:14s}: flagged={m['flagged_alerts']:3d}/{m['total_pairs']} "
+            f"  {name:22s}: flagged={m['flagged_alerts']:3d}/{m['total_pairs']} "
             f"| pruned={m['pruned_ratio']*100:5.1f}% "
             f"| FP={m['fp']:3d} (elim={m['fp_elimination_rate']*100:5.1f}%) "
-            f"| FN={m['fn']} (fn_rate={m['fn_rate']*100:4.1f}%)"
+            f"| FN={m['fn']:2d} (fn_rate={m['fn_rate']*100:4.1f}%)"
         )
     print(
-        f"  treatment vs baseline_sota: {agg['newly_pruned_vs_sota_total']} newly pruned CVEs "
-        f"({agg['residual_fp_reduction_vs_sota_pct']:.1f}% fewer residual FPs), "
-        f"mean size reduction={agg['mean_size_reduction_pct']:.1f}%, "
-        f"total size reduction={agg['total_size_reduction_pct']:.1f}%"
+        f"  treatment_specialized vs baseline_sota: "
+        f"{agg['newly_pruned_specialized_vs_sota_total']} newly pruned CVEs "
+        f"({agg['specialized_residual_fp_reduction_vs_sota_pct']:.1f}% fewer residual FPs), "
+        f"total size reduction={agg['total_specialized_size_reduction_pct']:.1f}%"
     )
 
     if args.out is not None:

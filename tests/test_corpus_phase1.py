@@ -1,4 +1,4 @@
-"""Phase 1 integration & ground-truth tests for real MbedTLS v3.5.2 + lwIP 2.1.3 corpus."""
+"""Phase 1 + Phase 3 integration & ground-truth tests for MbedTLS v3.5.2 + lwIP 2.1.3 corpus."""
 
 from __future__ import annotations
 
@@ -17,11 +17,10 @@ class TestPhase1RealCorpus(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.gt = load_ground_truth(CORPUS_DIR / "cve_ground_truth.json")
-        # Ensure compiled binaries exist before running symbol/execution assertions.
         expected_bins = [
             BIN_DIR / f"{p['id']}_{mode}"
             for p in cls.gt["profiles"]
-            for mode in ("baseline", "pruned")
+            for mode in ("baseline", "pruned", "lto", "specialized")
         ]
         if not all(b.is_file() for b in expected_bins):
             subprocess.run(
@@ -55,7 +54,7 @@ class TestPhase1RealCorpus(unittest.TestCase):
     def test_all_compiled_binaries_execute_cleanly(self) -> None:
         for p in self.gt["profiles"]:
             pid = p["id"]
-            for mode in ("baseline", "pruned"):
+            for mode in ("baseline", "pruned", "lto", "specialized"):
                 binary = BIN_DIR / f"{pid}_{mode}"
                 self.assertTrue(binary.is_file(), f"Missing binary {binary}")
                 res = subprocess.run(
@@ -71,31 +70,44 @@ class TestPhase1RealCorpus(unittest.TestCase):
                 )
                 self.assertIn(pid, res.stdout)
 
-    def test_zero_false_negatives_across_all_methods_and_profiles(self) -> None:
+    def test_zero_false_negatives_for_sound_methods(self) -> None:
         agg = self.report["aggregate"]
-        for method in ("baseline_sbom", "baseline_sota", "treatment"):
+        for method in (
+            "baseline_sbom",
+            "baseline_sota",
+            "treatment",
+            "treatment_specialized",
+        ):
             self.assertEqual(agg[method]["fn"], 0, f"{method} had false negatives!")
             self.assertEqual(agg[method]["fn_rate"], 0.0)
 
         for ev in self.report["profiles"]:
             self.assertEqual(ev["treatment"]["fn_count"], 0, ev["profile_id"])
-            self.assertEqual(ev["baseline_sota"]["fn_count"], 0, ev["profile_id"])
+            self.assertEqual(ev["treatment_specialized"]["fn_count"], 0, ev["profile_id"])
 
-    def test_treatment_improves_on_sbom_and_sota_static_linking(self) -> None:
+    def test_progressive_ablation_and_lto_inlining_trap(self) -> None:
         agg = self.report["aggregate"]
         sbom = agg["baseline_sbom"]
         sota = agg["baseline_sota"]
-        treat = agg["treatment"]
+        gc = agg["treatment"]
+        lto = agg["ablation_lto_naive_nm"]
+        spec = agg["treatment_specialized"]
 
-        # Package-level SBOM prunes nothing; SOTA static archive linking prunes unused .o members;
-        # compiler-in-the-loop function-section GC eliminates additional intra-TU CVE exposures.
+        # Sound progressive reduction: SBOM -> SOTA -> Section-GC -> Specialized
         self.assertEqual(sbom["pruned_ratio"], 0.0)
         self.assertGreater(sota["pruned_ratio"], sbom["pruned_ratio"])
-        self.assertGreater(treat["pruned_ratio"], sota["pruned_ratio"])
-        self.assertLess(treat["fp"], sota["fp"])
-        self.assertGreater(agg["newly_pruned_vs_sota_total"], 0)
+        self.assertGreater(gc["pruned_ratio"], sota["pruned_ratio"])
+        self.assertGreater(spec["pruned_ratio"], gc["pruned_ratio"])
+        self.assertLess(spec["fp"], gc["fp"])
+        self.assertLess(gc["fp"], sota["fp"])
+
+        # Binary size shrinks progressively from baseline -> pruned -> specialized
+        self.assertLess(agg["total_specialized_bytes"], agg["total_pruned_bytes"])
         self.assertLess(agg["total_pruned_bytes"], agg["total_baseline_bytes"])
-        self.assertGreater(agg["mean_size_reduction_pct"], 10.0)
+
+        # LTO Inlining Trap: naive post-LTO nm symbol scanning suffers non-zero FNs
+        self.assertGreater(lto["fn"], 0)
+        self.assertGreater(lto["fn_rate"], 0.0)
 
 
 if __name__ == "__main__":

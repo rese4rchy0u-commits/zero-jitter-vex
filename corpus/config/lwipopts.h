@@ -1,7 +1,22 @@
 #ifndef ZERO_JITTER_VEX_LWIPOPTS_H
 #define ZERO_JITTER_VEX_LWIPOPTS_H
 
-/* Bare-metal NO_SYS=1 embedded automotive/CPS lwIP 2.1.3 configuration */
+/* Bare-metal NO_SYS=1 embedded automotive/CPS lwIP 2.1.3 configuration.
+ * Optional ZJVEX_LWIP_* overrides allow compiler-in-the-loop profile specialization.
+ */
+#ifndef ZJVEX_LWIP_DHCP
+#define ZJVEX_LWIP_DHCP                 1
+#endif
+#ifndef ZJVEX_LWIP_DNS
+#define ZJVEX_LWIP_DNS                  1
+#endif
+#ifndef ZJVEX_LWIP_SNMP
+#define ZJVEX_LWIP_SNMP                 1
+#endif
+#ifndef ZJVEX_LWIP_MDNS
+#define ZJVEX_LWIP_MDNS                 1
+#endif
+
 #define NO_SYS                          1
 #define SYS_LIGHTWEIGHT_PROT            0
 #define LWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS 1
@@ -21,8 +36,8 @@
 #define LWIP_ICMP                       1
 #define LWIP_ICMP6                      1
 #define LWIP_IGMP                       1
-#define LWIP_DHCP                       1
-#define LWIP_DNS                        1
+#define LWIP_DHCP                       ZJVEX_LWIP_DHCP
+#define LWIP_DNS                        ZJVEX_LWIP_DNS
 #define LWIP_UDP                        1
 #define LWIP_TCP                        1
 #define IP_REASSEMBLY                   1
@@ -33,10 +48,10 @@
 #define LWIP_NUM_NETIF_CLIENT_DATA      4
 
 /* Bundled lwIP 2.1.3 applications compiled into liblwip.a */
-#define LWIP_SNMP                       1
-#define SNMP_LWIP_MIB2                  1
+#define LWIP_SNMP                       ZJVEX_LWIP_SNMP
+#define SNMP_LWIP_MIB2                  ZJVEX_LWIP_SNMP
 #define LWIP_MIB2_CALLBACKS             0
-#define LWIP_MDNS_RESPONDER             1
+#define LWIP_MDNS_RESPONDER             ZJVEX_LWIP_MDNS
 #define MDNS_MAX_SERVICES               4
 
 /* Deterministic bare-metal timers */
