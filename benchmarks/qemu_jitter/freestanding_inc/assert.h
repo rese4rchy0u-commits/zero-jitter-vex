@@ -1,0 +1,6 @@
+#ifndef ZERO_JITTER_VEX_FREESTANDING_ASSERT_H
+#define ZERO_JITTER_VEX_FREESTANDING_ASSERT_H
+
+#define assert(expr) ((void)(expr))
+
+#endif /* ZERO_JITTER_VEX_FREESTANDING_ASSERT_H */
