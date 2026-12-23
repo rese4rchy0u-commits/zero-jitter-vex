@@ -1,16 +1,16 @@
 schema_version: 1
 slug: zero-jitter-vex
-hardware_target: docker-x86-arm64
-hil_mode: optional_silicon_extension
+hardware_target: stm32u585-cortex-m33-unoq
+hil_mode: physical_silicon_l3
 required_checks:
 - ssh_host
 - arm_none_eabi_gcc
 - arm_none_eabi_size
 optional_checks:
-- teensy_flasher
-- udev_teensy_rules
-- dialout_group
-- teensy41_usb
+- unoq_adb_usb
+- unoq_openocd_swd
 - firmware_source
-notes: Primary call-graph pruning & ARM Cortex-M3 QEMU icount MPU jitter runs in Docker;
-  Teensy 4.1 is optional for L3 silicon MPU confirmation.
+notes: Primary call-graph pruning (MbedTLS v3.5.2 + lwIP 2.1.3), QEMU Cortex-M3 icount
+  (L2-QEMU-ICOUNT), and Lean 4 proofs run offline; L3 physical silicon DWT->CYCCNT,
+  ICACHE hit/miss ablation, and ARMv8-M PMSAv8 MemManage traps execute on Arduino Uno Q
+  (STM32U585 Cortex-M33 r0p4) via ubuntu-lab -> ADB -> OpenOCD SWD (Bank 2 Flash 0x081E0000).
