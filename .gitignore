@@ -19,3 +19,4 @@ formal/.lake/
 *.log
 *.out
 .DS_Store
+.spannercg/
